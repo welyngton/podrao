@@ -1,7 +1,7 @@
 // Todo o conteúdo do jogo: ingredientes, receitas, melhorias e fases.
 
 export const INGREDIENTES = {
-  // proteínas: saem cruas da geladeira e precisam passar na chapa
+  // proteínas: saem cruas do armário e precisam passar na chapa
   salsicha:    { nome: 'Salsicha', curto: 'Salsicha', de: 'geladeira', cor: '#c8452f', preco: 2, chapa: 5 },
   hamburguer:  { nome: 'Hambúrguer', curto: 'Hambúrg.', de: 'geladeira', cor: '#6b3a22', preco: 4, chapa: 7 },
   frango:      { nome: 'Filé de frango', curto: 'Frango', de: 'geladeira', cor: '#e2b06a', preco: 4, chapa: 7 },
@@ -65,13 +65,13 @@ export const RECEITAS = {
 // "exigida" = fase que só abre depois da compra.
 export const MELHORIAS = {
   fritadeira: { nome: 'Fritadeira', preco: 20, exigida: 3, desc: 'Libera a batata frita, pura ou com queijo e bacon.' },
-  refri:      { nome: 'Máquina de refri', preco: 25, exigida: 4, desc: 'Cola, limão e laranja, com ou sem açúcar.' },
+  refri:      { nome: 'Geladeira de refri', preco: 25, exigida: 4, desc: 'Cola, limão e laranja, com ou sem açúcar.' },
   chapa:      { nome: 'Chapa dupla', preco: 50, exigida: 6, desc: 'De 2 para 4 bocas. Sem isso o estádio não dá conta.' },
   freezer:    { nome: 'Freezer de carnes', preco: 50, exigida: 7, desc: 'Guarda peixe, pernil e filé de boi.' },
   motor:      { nome: 'Motor novo', preco: 100, exigida: 10, desc: 'O antigo não sobe a serra nem empurrado.' },
   neon:       { nome: 'Letreiro neon', preco: 110, exigida: 12, desc: 'Sem brilho ninguém entra na virada da avenida.' },
-  tenis:      { nome: 'Tênis de corrida', preco: 30, desc: 'Você anda 25% mais rápido.' },
-  bancada:    { nome: 'Bancada extra', preco: 25, desc: 'Mais um lugar para deixar lanche.' },
+  espatula:   { nome: 'Fogo alto', preco: 30, desc: 'As carnes ficam prontas 25% mais rápido.' },
+  bancada:    { nome: 'Tábua extra', preco: 25, desc: 'Monte três lanches ao mesmo tempo.' },
   timer:      { nome: 'Chapa esperta', preco: 45, desc: 'A carne demora o dobro para queimar.' },
   radio:      { nome: 'Radinho de pilha', preco: 40, desc: 'Cliente ouvindo música espera 20% mais.' },
   pote:       { nome: 'Pote de gorjeta', preco: 35, desc: 'As gorjetas rendem 25% a mais.' },
@@ -79,16 +79,16 @@ export const MELHORIAS = {
 
 const f = (o) => ({ fritas: 0, bebida: 0, variacao: 0, ...o });
 export const FASES = [
-  f({ nome: 'Rua de Casa', dica: 'Os lanches são montados de baixo para cima, na ordem da comanda.', clientes: 5, ritmo: 3.3, abertos: 2, folga: 1.7, receitas: ['dogSimples', 'dogRua'] }),
-  f({ nome: 'Praça da Matriz', dica: 'Chegou o hambúrguer. A chapa queima: tire a carne no ponto.', clientes: 6, ritmo: 3.2, abertos: 2, folga: 1.6, receitas: ['dogSimples', 'dogMilho', 'xBurger'] }),
-  f({ nome: 'Porta da Escola', dica: 'A criançada quer batata frita. A fritadeira rende duas porções.', clientes: 6, ritmo: 3.1, abertos: 3, folga: 1.55, receitas: ['dogRua', 'dogMilho', 'xBurger'], fritas: 0.5 }),
-  f({ nome: 'Pista de Skate', dica: 'Refri com ou sem açúcar: confira a comanda antes de encher.', clientes: 7, ritmo: 3.05, abertos: 3, folga: 1.5, receitas: ['dogPure', 'xBurger', 'xEgg'], fritas: 0.3, bebida: 0.55 }),
-  f({ nome: 'Feira Livre', dica: 'Alface e tomate fresquinhos. Deixe a carne na chapa antes de pegar o pão.', clientes: 7, ritmo: 3, abertos: 3, folga: 1.45, receitas: ['xSalada', 'xEgg', 'dogPure'], fritas: 0.35, bebida: 0.4 }),
-  f({ nome: 'Portão do Estádio', dica: 'Dia de clássico. Use as quatro bocas da chapa.', clientes: 8, ritmo: 2.95, abertos: 4, folga: 1.4, receitas: ['dogCompleto', 'xBacon', 'xSalada', 'dogRua'], fritas: 0.35, bebida: 0.4 }),
-  f({ nome: 'Beira da Praia', dica: 'Peixe frita rápido. Fique de olho.', clientes: 8, ritmo: 2.9, abertos: 4, folga: 1.4, receitas: ['xPeixe', 'dogCompleto', 'xBacon', 'xSalada'], fritas: 0.4, bebida: 0.55 }),
-  f({ nome: 'Porta da Faculdade', dica: 'Pernil e boi demoram na chapa. Adiante o próximo pedido.', clientes: 8, ritmo: 2.85, abertos: 4, folga: 1.35, receitas: ['pernil', 'boi', 'xEgg', 'dogDuplo'], fritas: 0.4, bebida: 0.5 }),
-  f({ nome: 'Rodoviária', dica: 'Tem ônibus saindo: agora os clientes pedem mudanças no lanche.', clientes: 9, ritmo: 2.8, abertos: 4, folga: 1.3, receitas: ['xFrango', 'pernil', 'dogCompleto', 'xBacon'], fritas: 0.4, bebida: 0.5, variacao: 0.3 }),
-  f({ nome: 'Mirante da Serra', dica: 'Noite fria, todo mundo quer X-Tudo.', clientes: 9, ritmo: 2.75, abertos: 4, folga: 1.45, receitas: ['xTudo', 'boi', 'xFrango', 'dogDuplo'], fritas: 0.4, bebida: 0.45, variacao: 0.35 }),
-  f({ nome: 'Festa Junina', dica: 'Arraial lotado. Organize a bancada.', clientes: 10, ritmo: 2.7, abertos: 4, folga: 1.25, receitas: ['dogCompleto', 'pernil', 'xTudo', 'xPeixe', 'dogDuplo'], fritas: 0.45, bebida: 0.5, variacao: 0.35 }),
-  f({ nome: 'Virada na Avenida', dica: 'A última noite do ano pede o lanche que leva o seu nome.', clientes: 10, ritmo: 2.6, abertos: 4, folga: 1.2, receitas: ['podrao', 'xTudo', 'dogCompleto', 'boi', 'xFrango'], fritas: 0.45, bebida: 0.55, variacao: 0.4 }),
+  f({ nome: 'Rua de Casa', dica: 'Os lanches são montados de baixo para cima, na ordem da comanda.', clientes: 5, ritmo: 2.6, abertos: 2, folga: 1.7, receitas: ['dogSimples', 'dogRua'] }),
+  f({ nome: 'Praça da Matriz', dica: 'Chegou o hambúrguer. A chapa queima: tire a carne no ponto.', clientes: 6, ritmo: 2.5, abertos: 2, folga: 1.6, receitas: ['dogSimples', 'dogMilho', 'xBurger'] }),
+  f({ nome: 'Porta da Escola', dica: 'A criançada quer batata frita. A fritadeira rende duas porções.', clientes: 6, ritmo: 2.4, abertos: 3, folga: 1.55, receitas: ['dogRua', 'dogMilho', 'xBurger'], fritas: 0.5 }),
+  f({ nome: 'Pista de Skate', dica: 'Refri com ou sem açúcar: lata preta é zero.', clientes: 7, ritmo: 2.35, abertos: 3, folga: 1.5, receitas: ['dogPure', 'xBurger', 'xEgg'], fritas: 0.3, bebida: 0.55 }),
+  f({ nome: 'Feira Livre', dica: 'Alface e tomate fresquinhos. Ponha a carne na chapa antes de pegar o pão.', clientes: 7, ritmo: 2.3, abertos: 3, folga: 1.45, receitas: ['xSalada', 'xEgg', 'dogPure'], fritas: 0.35, bebida: 0.4 }),
+  f({ nome: 'Portão do Estádio', dica: 'Dia de clássico. Use as quatro bocas da chapa.', clientes: 8, ritmo: 2.2, abertos: 4, folga: 1.4, receitas: ['dogCompleto', 'xBacon', 'xSalada', 'dogRua'], fritas: 0.35, bebida: 0.4 }),
+  f({ nome: 'Beira da Praia', dica: 'Peixe frita rápido. Fique de olho.', clientes: 8, ritmo: 2.15, abertos: 4, folga: 1.4, receitas: ['xPeixe', 'dogCompleto', 'xBacon', 'xSalada'], fritas: 0.4, bebida: 0.55 }),
+  f({ nome: 'Porta da Faculdade', dica: 'Pernil e boi demoram na chapa. Adiante o próximo pedido.', clientes: 8, ritmo: 2.1, abertos: 4, folga: 1.35, receitas: ['pernil', 'boi', 'xEgg', 'dogDuplo'], fritas: 0.4, bebida: 0.5 }),
+  f({ nome: 'Rodoviária', dica: 'Tem ônibus saindo: agora os clientes pedem mudanças no lanche.', clientes: 9, ritmo: 2.05, abertos: 4, folga: 1.3, receitas: ['xFrango', 'pernil', 'dogCompleto', 'xBacon'], fritas: 0.4, bebida: 0.5, variacao: 0.3 }),
+  f({ nome: 'Mirante da Serra', dica: 'Noite fria, todo mundo quer X-Tudo.', clientes: 9, ritmo: 2.0, abertos: 4, folga: 1.45, receitas: ['xTudo', 'boi', 'xFrango', 'dogDuplo'], fritas: 0.4, bebida: 0.45, variacao: 0.35 }),
+  f({ nome: 'Festa Junina', dica: 'Arraial lotado. Monte dois lanches de uma vez.', clientes: 10, ritmo: 1.95, abertos: 4, folga: 1.25, receitas: ['dogCompleto', 'pernil', 'xTudo', 'xPeixe', 'dogDuplo'], fritas: 0.45, bebida: 0.5, variacao: 0.35 }),
+  f({ nome: 'Virada na Avenida', dica: 'A última noite do ano pede o lanche que leva o seu nome.', clientes: 10, ritmo: 1.85, abertos: 4, folga: 1.2, receitas: ['podrao', 'xTudo', 'dogCompleto', 'boi', 'xFrango'], fritas: 0.45, bebida: 0.55, variacao: 0.4 }),
 ];

@@ -1,6 +1,6 @@
 # Podrão
 
-Jogo 3D de navegador com cara de anos 2000. Você toca uma kombi de lanches por 12 fases: anota o pedido no caixa, monta o lanche na ordem certa, chama a senha e usa as gorjetas para melhorar a kombi.
+Jogo 3D de navegador com cara de anos 2000. Você trabalha dentro de um trailer apertado, com a janela aberta para a rua, por 12 fases: anota o pedido da fila, monta o lanche na ordem certa com toques, chama a senha e usa as gorjetas para melhorar a kombi.
 
 **Jogar:** https://welyngton.github.io/podrao/
 
@@ -8,7 +8,7 @@ Jogo 3D de navegador com cara de anos 2000. Você toca uma kombi de lanches por 
 
 Não há etapa de build. Basta servir a pasta (`npm start` usa o Python) e abrir http://localhost:8080.
 
-`npm test` roda as regras do jogo e simula as 12 fases, nas duas plantas da cozinha.
+`npm test` roda as regras do jogo, simula as 12 fases e confere se tudo cabe em cada formato de tela.
 
 ## Onde mexer
 
@@ -18,8 +18,8 @@ Não há etapa de build. Basta servir a pasta (`npm start` usa o Python) e abrir
 | `src/regras.js` | Sorteio de pedidos, notas, estrelas e gorjetas |
 | `src/partida.js` | Simulação da fase, sem nada de tela |
 | `src/ajudante.js` | Próximo passo sugerido: dicas e testes |
-| `src/planta.js` | Posição das estações em pé e deitado |
-| `src/cozinha3d.js`, `src/mapa3d.js` | Cenas 3D da fase e do mapa |
+| `src/bancada.js` | Divisão da tela: balcão, geladeira, chapa, tábuas e armário |
+| `src/janela3d.js`, `src/mapa3d.js` | Cenas 3D da fase e do mapa |
 | `src/comidas.js`, `src/gente.js`, `src/kombi.js`, `src/cenarios.js` | Modelos |
 | `src/main.js`, `estilo.css` | Telas, controles e layout |
 

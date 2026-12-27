@@ -1,6 +1,7 @@
 // Mapa das 12 fases, com a miniatura da kombi andando pela estrada.
 import { T, Molde, chao, sombra, textura } from './molde.js';
 import { criarKombi } from './kombi.js';
+import { criarDono } from './gente.js';
 import { CENARIOS, OBJETOS } from './cenarios.js';
 
 const PONTOS = [[-2.6, 0], [1.2, -3.2], [3.4, -7], [0.2, -10], [-3.2, -13], [-1.4, -17], [2.8, -20], [1, -24.2], [-3, -27], [-1.6, -31.2], [2.6, -34], [0, -38.4]];
@@ -52,6 +53,7 @@ export class Mapa3D {
     });
     this.t = 0; this.alvo = 0; this.relogio = 0; this.passeio = 0; this.olhar = new T.Vector3();
     this.kombi = new T.Group(); this.cena.add(this.kombi); this.kombi.add(this.somb = sombra(1)); this.somb.scale.set(0.72, 1.05, 1); this.somb.position.y = 0.03;
+    this.dono = criarDono(); this.dono.scale.setScalar(0.62); this.cena.add(this.dono);
     this.bafos = Array.from({ length: 8 }, () => { const b = new T.Mesh(new T.IcosahedronGeometry(0.12, 0), new T.MeshLambertMaterial({ color: '#efe9dc', transparent: true })); b.visible = false; this.cena.add(b); return b; });
     this.proximoBafo = 0;
   }
@@ -85,6 +87,8 @@ export class Mapa3D {
     let ang = Math.atan2(t.x, t.z); if (and && sentido < 0) ang += Math.PI; if (!and) ang = this.parada ?? -0.6; // parada, mostra o balcão
     const d = ((ang - this.kombi.rotation.y + Math.PI * 5) % (Math.PI * 2)) - Math.PI; this.kombi.rotation.y += d * Math.min(1, dt * 7);
     if (this.modelo) { this.modelo.position.y = 0.05 * !and + Math.abs(Math.sin(this.relogio * (and ? 22 : 9))) * (and ? 0.035 : 0.01); this.modelo.rotation.z = and ? Math.sin(this.relogio * 13) * 0.03 : 0; }
+    this.dono.visible = this.titulo;
+    if (this.titulo) { this.dono.position.set(p.x - 0.95, 0.1, p.z + 0.35); this.dono.rotation.y = 0.25; this.dono.userData.animar(dt, { festa: Math.sin(this.relogio) > 0.2 }); }
     this.proximoBafo -= dt;
     if (and && this.proximoBafo <= 0) { this.proximoBafo = 0.09; const b = this.bafos.find((o) => !o.visible); if (b) { b.visible = true; b.userData.v = 1; b.position.set(p.x - Math.sin(ang) * 0.8, 0.14, p.z - Math.cos(ang) * 0.8); } }
     for (const b of this.bafos) if (b.visible) { b.userData.v -= dt * 1.6; b.position.y += dt * 0.35; b.scale.setScalar(1.8 - b.userData.v); b.material.opacity = b.userData.v; if (b.userData.v <= 0) b.visible = false; }

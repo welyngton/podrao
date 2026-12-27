@@ -108,11 +108,6 @@ const CHAOS = {
 };
 export const chao = (nome) => textura('chao-' + nome, 64, 64, CHAOS[nome], true);
 
-export const piso = () => textura('piso', 32, 32, (x) => {
-  x.fillStyle = '#e9dcc0'; x.fillRect(0, 0, 32, 32); x.fillStyle = '#b4493a'; x.fillRect(0, 0, 16, 16); x.fillRect(16, 16, 16, 16);
-  ruido(x, 32, 32, ['#0000000d', '#ffffff14'], 1);
-}, true);
-
 export const sombraRedonda = () => textura('sombra', 32, 32, (x) => {
   const g = x.createRadialGradient(16, 16, 2, 16, 16, 16); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = g; x.fillRect(0, 0, 32, 32);

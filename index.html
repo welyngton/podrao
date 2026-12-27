@@ -14,9 +14,10 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<canvas id="jogo" aria-label="Cozinha do Podrão em 3D"></canvas>
+<canvas id="jogo" aria-label="Janela do trailer Podrão em 3D"></canvas>
 <div id="nomes" aria-hidden="true"></div>
-<div id="manche" aria-hidden="true"><i></i></div>
+<div id="ativa" class="marca" hidden></div>
+<div id="mira" class="marca" hidden></div>
 
 <div id="hud" hidden>
   <header id="barra">
@@ -26,12 +27,8 @@
     <span class="conta ouro" title="Gorjetas da fase">R$ <b id="c-gorjeta">0</b></span>
   </header>
   <section id="comandas" aria-label="Comandas abertas"></section>
-  <div id="livre"><div id="painel-senha" role="status"></div><div id="aviso" role="status"></div></div>
-  <section id="doca" aria-label="Estação">
-    <div id="na-mao"></div>
-    <h2 id="doca-titulo"></h2>
-    <div id="doca-botoes"></div>
-  </section>
+  <div id="painel-senha" role="status"></div>
+  <div id="aviso" role="status"></div>
 </div>
 
 <main id="titulo" class="tela" hidden>

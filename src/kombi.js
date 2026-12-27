@@ -1,6 +1,5 @@
-// A kombi: miniatura completa (título e mapa) e a versão aberta, por dentro.
-import { T, Molde, textura, piso } from './molde.js';
-import { U } from './planta.js';
+// A kombi em miniatura, para o título e o mapa.
+import { T, Molde, textura } from './molde.js';
 
 const VERDE = '#1f9c8a', CREME = '#fff0cf', CROMO = '#c9ced4', VIDRO = '#28434f', BORRACHA = '#25262a';
 
@@ -78,58 +77,3 @@ export const letreiro = () => textura('letreiro', 256, 64, (x) => {
   x.fillStyle = '#d4301f'; x.fillText('PODRÃO', 128, 34);
   x.fillStyle = '#f5b81c'; x.fillRect(20, 60, 216, 3);
 });
-
-export const CHAO = -0.42;
-/** Casco aberto em volta da cozinha. */
-export function criarCasco(planta, melhorias, noite) {
-  const g = new T.Group(), m = new Molde();
-  const X = planta.mx + U, Z = planta.mz + U, h = 1.12, y0 = CHAO + 0.16, meio = y0 + h / 2 - 0.04;
-  const esp = 0.12;
-  // paredes: metade verde, faixa creme
-  const parede = (w, d, x, z) => { m.caixa(VERDE, w, h * 0.62, d, x, y0 + h * 0.31, z); m.caixa(CREME, w, h * 0.36, d, x, y0 + h * 0.8, z); m.caixa(CROMO, w + 0.03, 0.04, d + 0.03, x, y0 + h * 0.62, z); };
-  parede(2 * X + 2 * esp, esp, 0, -Z - esp / 2); parede(2 * X + 2 * esp, esp, 0, Z + esp / 2);
-  parede(esp, 2 * Z, -X - esp / 2, 0); parede(esp, 2 * Z, X + esp / 2, 0);
-  m.caixa('#3a3a3e', 2 * X, 0.1, 2 * Z, 0, y0, 0);
-  // balcão dos clientes
-  m.caixa('#a9713a', 2 * X * 0.94, 0.07, 0.42, 0, 0.78, -Z - 0.3);
-
-  if (planta.modo === 'larga') {
-    const cx = -X - esp - 0.85;
-    m.redonda(VERDE, 1.9, 0.72, 2 * Z + 0.2, 0.45, cx + 0.1, y0, 0);
-    m.redonda(CREME, 1.6, 0.66, 2 * Z - 0.1, 0.45, cx + 0.2, y0 + 0.68, 0);
-    m.redonda('#fffaf0', 1.5, 0.14, 2 * Z - 0.3, 0.4, cx + 0.25, y0 + 1.32, 0);
-    m.caixa(VIDRO, 0.95, 0.4, 0.06, cx + 0.2, y0 + 1.0, Z - 0.08).caixa('#7fb4c4', 0.07, 0.36, 0.07, cx, y0 + 1.0, Z - 0.075, 0, 0, -0.4);
-    m.caixa(VIDRO, 0.06, 0.4, 2 * Z - 1.1, cx - 0.6, y0 + 1.0, 0);
-    m.caixa('#167a6c', 0.03, 0.55, 0.03, cx + 0.78, y0 + 0.4, Z + 0.1).caixa(CROMO, 0.2, 0.05, 0.04, cx + 0.55, y0 + 0.52, Z + 0.11);
-    m.dentro(cx - 0.83, 0, 0, -Math.PI / 2, 1, () => { for (const s of [-1, 1]) farol(m, s * (Z - 0.55), y0 + 0.38, 0, 0.2, noite); });
-    m.redonda(CROMO, 0.2, 0.16, 2 * Z + 0.3, 0.08, cx - 0.92, y0 - 0.02, 0).redonda(CROMO, 0.2, 0.16, 2 * Z + 0.3, 0.08, X + 0.25, y0 - 0.02, 0);
-    m.luz(() => { for (const s of [-1, 1]) m.caixa('#e2402f', 0.05, 0.3, 0.2, X + esp + 0.02, y0 + 0.45, s * (Z - 0.4)); });
-    for (const x of [-X * 0.86, X * 0.62]) for (const z of [Z + 0.06, -Z - 0.06]) { m.cil('#167a6c', 0.56, 0.56, 0.1, x, CHAO + 0.4, z, 16, Math.PI / 2); roda(m, x, CHAO + 0.4, z + Math.sign(z) * 0.06, 0.42, 'z'); }
-  } else {
-    // de frente para a câmera: para-brisa baixo, V e faróis
-    const cz = Z + esp + 0.5;
-    m.redonda(VERDE, 2 * X + 0.25, h - 0.06, 1.2, 0.4, 0, y0, cz);
-    m.dentro(0, 0, cz + 0.6, 0, 1, () => {
-      m.placa(CREME, [[-X * 0.85, 0.5], [X * 0.85, 0.5], [0.3, -0.42], [-0.3, -0.42]], 0.03, 0, y0 + 0.5, 0);
-      farol(m, -X * 0.68, y0 + 0.42, 0.02, 0.27, noite); farol(m, X * 0.68, y0 + 0.42, 0.02, 0.27, noite);
-    });
-    m.caixa(VIDRO, X * 0.92, 0.05, 0.55, -X * 0.5, y0 + h - 0.03, cz - 0.02, 0.1).caixa(VIDRO, X * 0.92, 0.05, 0.55, X * 0.5, y0 + h - 0.03, cz - 0.02, 0.1);
-    for (const x of [-X * 0.7, X * 0.3]) m.caixa('#7fb4c4', 0.12, 0.06, 0.5, x, y0 + h - 0.027, cz - 0.02, 0.1, 0.4);
-    m.redonda(CROMO, 2 * X + 0.4, 0.17, 0.2, 0.08, 0, y0 - 0.06, cz + 0.68);
-    for (const s of [-1, 1]) { roda(m, s * (X + 0.1), CHAO + 0.35, Z - 0.5, 0.4); roda(m, s * (X + 0.1), CHAO + 0.35, -Z + 0.9, 0.4); }
-  }
-  if (melhorias.has('neon')) m.luz(() => {
-    m.caixa('#ff4fa3', 2 * X + 0.3, 0.05, 0.05, 0, y0 + h, -Z - esp); m.caixa('#4ff0e0', 0.05, 0.05, 2 * Z, X + esp, y0 + h, 0);
-    if (planta.modo === 'larga') m.caixa('#ff4fa3', 2 * X + 0.3, 0.05, 0.05, 0, y0 + h, Z + esp); else m.caixa('#4ff0e0', 0.05, 0.05, 2 * Z, -X - esp, y0 + h, 0);
-  });
-  g.add(m.fim());
-
-  const t = piso().clone(); t.repeat.set(X / U * 1, Z / U * 1); t.needsUpdate = true;
-  const chaoK = new T.Mesh(new T.PlaneGeometry(2 * X, 2 * Z), new T.MeshLambertMaterial({ map: t }));
-  chaoK.rotation.x = -Math.PI / 2; g.add(chaoK);
-  const nome = new T.Mesh(new T.PlaneGeometry(4, 1), new T.MeshLambertMaterial({ map: letreiro(), transparent: true }));
-  if (planta.modo === 'larga') nome.position.set(0.0, meio, Z + esp + 0.02);
-  else { nome.scale.setScalar(0.6); nome.position.set(0, y0 + 0.76, Z + esp + 1.17); }
-  g.add(nome);
-  return g;
-}

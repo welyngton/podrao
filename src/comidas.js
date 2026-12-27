@@ -88,26 +88,19 @@ export function batata({ camadas }) {
   });
   return g;
 }
+/** Lata: tampa e faixa pretas = zero açúcar. */
 export function bebida({ sabor, zero }) {
   return modelo(`bebida-${sabor}-${zero}`, (m) => {
-    const c = SABORES[sabor].cor;
-    m.cil(c, 0.16, 0.12, 0.38, 0, 0.19, 0, 12);
-    m.cil(zero ? '#22262b' : '#fdfdfd', 0.165, 0.145, 0.14, 0, 0.2, 0, 12);
-    m.cil(zero ? '#22262b' : '#fdfdfd', 0.175, 0.175, 0.04, 0, 0.4, 0, 12);
-    m.cil('#e23a2a', 0.018, 0.018, 0.28, 0.04, 0.52, 0, 6, 0, 0, -0.2);
+    const c = { cola: '#c8281c', limao: '#4fae2e', laranja: '#ff8a1c' }[sabor] ?? SABORES[sabor].cor, faixa = zero ? '#17191d' : '#fffaf0';
+    m.cil('#c9ced4', 0.12, 0.13, 0.03, 0, 0.015, 0, 14).cil(c, 0.145, 0.145, 0.4, 0, 0.23, 0, 14).cil(faixa, 0.149, 0.149, zero ? 0.24 : 0.1, 0, zero ? 0.3 : 0.23, 0, 14);
+    m.cil(zero ? '#17191d' : '#c9ced4', 0.115, 0.145, 0.04, 0, 0.45, 0, 14).cil('#dfe3e6', 0.11, 0.11, 0.012, 0, 0.474, 0, 14).caixa('#8f979d', 0.05, 0.01, 0.09, 0, 0.485, 0.02);
+    if (zero) m.caixa(c, 0.1, 0.1, 0.02, 0, 0.3, 0.142); else m.caixa(c, 0.12, 0.05, 0.02, 0, 0.23, 0.142);
   });
 }
 
-/** Modelo de qualquer coisa que se carrega. */
+/** Modelo de qualquer item de comanda. */
 export function coisa(o, fechado = false) {
-  switch (o.tipo) {
-    case 'lanche': return lanche(o, fechado);
-    case 'batata': return batata(o);
-    case 'bebida': return bebida(o);
-    case 'cru': return ingrediente(o.ing, 'burger', 'cru');
-    case 'ingrediente': return ingrediente(o.ing);
-    default: return ingrediente('hamburguer', 'burger', 'queimado');
-  }
+  return o.tipo === 'lanche' ? lanche(o, fechado) : o.tipo === 'batata' ? batata(o) : bebida(o);
 }
 
 /** Fotografa os modelos e devolve { chave: dataURL } para a interface. */
@@ -120,7 +113,6 @@ export function fotografarIcones(renderer, tam = 96) {
   lista['pao-burger'] = [lanche({ pao: 'burger', camadas: [] }, true), 0.13, 1.55];
   lista['pao-dog'] = [paoBaixo('dog'), 0.08, 2.2];
   lista.batata = [batata({ camadas: [] }), 0.3, 1.6];
-  lista.caveira = [ingrediente('hamburguer', 'burger', 'queimado'), 0.03, 1.4];
   for (const s of Object.keys(SABORES)) for (const z of [false, true]) lista[`refri-${s}${z ? '-zero' : ''}`] = [bebida({ sabor: s, zero: z }), 0.3, 1.5];
   renderer.setPixelRatio(1); renderer.setSize(tam, tam, false);
   const fotos = {};

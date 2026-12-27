@@ -64,13 +64,13 @@ export function precoDe(item) {
 export function acoesDe(itens) {
   let n = 1;
   for (const it of itens) {
-    if (it.tipo === 'bebida') n += 3;
-    else n += 2 + it.camadas.reduce((t, i) => t + (INGREDIENTES[i].chapa ? 3 : 1), 0) + (it.tipo === 'batata' ? 1 : 0);
+    if (it.tipo === 'bebida') n += 1;
+    else n += 2 + it.camadas.reduce((t, i) => t + (INGREDIENTES[i].chapa ? 2 : 1), 0) + (it.tipo === 'batata' ? 1 : 0);
   }
   return n;
 }
 /** Quanto tempo o cliente aguarda depois de pedir, em segundos. */
-export const pacienciaDe = (itens, folga) => (38 + acoesDe(itens) * 5.2) * folga;
+export const pacienciaDe = (itens, folga) => (26 + acoesDe(itens) * 3.4) * folga;
 
 function distancia(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);

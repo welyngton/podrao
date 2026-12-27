@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { FASES, MELHORIAS, RECEITAS, INGREDIENTES } from '../src/dados.js';
 import { Partida } from '../src/partida.js';
 import { proximoPasso } from '../src/ajudante.js';
+import { dividirTela } from '../src/bancada.js';
 import { avaliarItem, estrelasDe, situacaoDaFase, fecharPedido, gerarPedidos, criarSorteio } from '../src/regras.js';
 
 const exigidas = (n) => new Set(Object.keys(MELHORIAS).filter((m) => MELHORIAS[m].exigida <= n));
@@ -11,18 +12,17 @@ const OPCIONAIS = Object.keys(MELHORIAS).filter((m) => !MELHORIAS[m].exigida);
 // dá para ter as opcionais depois da metade do jogo
 const compradas = (n) => new Set([...exigidas(n), ...(n > 7 ? OPCIONAIS : [])]);
 
-/** Joga uma fase inteira. "reflexo" é a pausa, em segundos, antes de cada ação. */
-export function jogar(fase, { reflexo, semente = 7, modo = 'larga', melhorias = exigidas(fase) }) {
-  const p = new Partida({ fase, melhorias, semente, modo });
+/** Joga uma fase inteira. "reflexo" é a pausa, em segundos, entre dois toques. */
+export function jogar(fase, { reflexo, semente = 7, melhorias = exigidas(fase) }) {
+  const p = new Partida({ fase, melhorias, semente });
   let pausa = 0;
-  for (let i = 0; i < 60 * 1200 && !p.fim; i++) {
+  for (let i = 0; i < 30 * 1200 && !p.fim; i++) {
     p.atualizar(1 / 30);
-    if (p.jogador.destino) continue;
     pausa -= 1 / 30;
     if (pausa > 0) continue;
     const a = proximoPasso(p);
     if (a.espera) continue;
-    p.irPara(a.id, a.op);
+    assert.ok(p.tocar(a.alvo), `toque recusado: ${a.alvo}`);
     pausa = reflexo;
   }
   assert.ok(p.fim, `fase ${fase} não terminou`);
@@ -71,29 +71,51 @@ test('conteúdo pedido está todo no jogo', () => {
 
 test('carne esquecida queima e cliente esquecido vai embora', () => {
   const p = new Partida({ fase: 1, semente: 1 });
-  p.jogador.mao = { tipo: 'cru', ing: 'salsicha' };
-  p.interagir('chapa1');
+  p.tocar('ing:salsicha');
   for (let i = 0; i < 30 * 20; i++) p.atualizar(1 / 30);
-  assert.equal(p.estacoes.chapa1.estado, 'queimado');
+  assert.equal(p.bocas[0].estado, 'queimado');
   for (let i = 0; i < 30 * 600; i++) p.atualizar(1 / 30);
   assert.equal(p.fim.perdidos, FASES[0].clientes);
   assert.equal(p.fim.estrelas, 0);
 });
 
-test('trocar a planta no meio da fase não perde nada', () => {
+test('monta, entrega fora de ordem e joga fora só com toques', () => {
   const p = new Partida({ fase: 1, semente: 1 });
-  p.jogador.mao = { tipo: 'cru', ing: 'salsicha' };
-  p.interagir('chapa2');
-  p.usarPlanta('alta');
-  assert.equal(p.estacoes.chapa2.item, 'salsicha');
-  assert.ok(Math.abs(p.jogador.x) <= p.planta.mx && Math.abs(p.jogador.z) <= p.planta.mz);
+  const passar = (s) => { for (let i = 0; i < s * 30; i++) p.atualizar(1 / 30); };
+  passar(3);
+  assert.ok(p.tocar('caixa'));
+  assert.equal(p.tocar('ing:molho'), false, 'sem pão não dá');
+  p.tocar('ing:salsicha');
+  assert.equal(p.tocar('boca:0'), false, 'ainda cru');
+  passar(6);
+  p.tocar('pao:dog'); p.tocar('ing:molho'); p.tocar('boca:0'); p.tocar('ing:palha');
+  assert.deepEqual(p.tabuas[0].camadas, ['molho', 'salsicha', 'palha']);
+  assert.ok(p.tocar('retirada'));
+  assert.equal(p.placar.foraDeOrdem, 1);
+  assert.equal(p.placar.gorjeta, 0);
+  p.tocar('pao:dog'); p.tocar('lixo');
+  assert.deepEqual(p.tabuas, [null, null]);
 });
 
-for (const modo of ['larga', 'alta']) for (let n = 1; n <= 12; n++) {
-  test(`fase ${n} (${modo}): dá 3 estrelas jogando bem e passa jogando devagar`, () => {
-    for (const semente of [7, 21, 99]) {
-      assert.equal(jogar(n, { reflexo: 0.5, modo, semente }).estrelas, 3, `semente ${semente}`);
-      assert.ok(jogar(n, { reflexo: 1.4, modo, semente, melhorias: compradas(n) }).estrelas >= 1, `devagar, semente ${semente}`);
+test('todo alvo cabe na tela, sem sobrepor e com tamanho de dedo', () => {
+  const telas = { celular: [360, 640, 4, 356], alto: [412, 915, 4, 408], deitado: [740, 360, 158, 736], dobravel: [884, 1100, 4, 880], tablet: [1180, 820, 260, 1176], pc: [1920, 1080, 380, 1916] };
+  for (const [nome, [larg, alt, x0, x1]] of Object.entries(telas)) for (let n = 1; n <= 12; n++) {
+    const p = new Partida({ fase: n, semente: 1, melhorias: new Set(Object.keys(MELHORIAS)) });
+    const { zonas } = dividirTela(p, { alt, x0, x1 });
+    assert.deepEqual(zonas.map((z) => z.id).sort(), p.alvos().sort());
+    for (const [i, a] of zonas.entries()) {
+      assert.ok(a.x >= x0 - 1 && a.x + a.w <= x1 + 1 && a.y + a.h <= alt + 1, `${nome} fase ${n}: ${a.id} fora da tela de ${larg}`);
+      assert.ok(Math.min(a.w, a.h) >= 30 && Math.max(a.w, a.h) >= 44, `${nome} fase ${n}: ${a.id} pequeno (${a.w | 0}x${a.h | 0})`);
+      for (const b of zonas.slice(i + 1)) assert.ok(a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1, `${nome}: ${a.id} sobre ${b.id}`);
+    }
+  }
+});
+
+for (let n = 1; n <= 12; n++) {
+  test(`fase ${n}: dá 3 estrelas jogando bem e passa jogando devagar`, () => {
+    for (const semente of [7, 21, 99, 123]) {
+      assert.equal(jogar(n, { reflexo: 0.7, semente }).estrelas, 3, `semente ${semente}`);
+      assert.ok(jogar(n, { reflexo: 1.7, semente, melhorias: compradas(n) }).estrelas >= 1, `devagar, semente ${semente}`);
     }
   });
 }

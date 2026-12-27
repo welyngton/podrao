@@ -1,10 +1,10 @@
 // Liga tudo: telas, controles, câmera e o laço do jogo.
 import { T } from './molde.js';
 import { fotografarIcones } from './comidas.js';
-import { Cozinha3D } from './cozinha3d.js';
+import { Janela3D } from './janela3d.js';
 import { Mapa3D } from './mapa3d.js';
 import { enquadrar, nevoa, naTela } from './camera.js';
-import { Partida, NOMES } from './partida.js';
+import { Partida } from './partida.js';
 import { proximoPasso, alvoDe } from './ajudante.js';
 import { FASES, MELHORIAS, RECEITAS, INGREDIENTES, PAES, SABORES } from './dados.js';
 import { situacaoDaFase, errosTolerados } from './regras.js';
@@ -35,38 +35,52 @@ function medir() {
   }
   c.toggle('dobra-lado', lado); c.toggle('dobra-mesa', mesa);
   c.toggle('deitado', L > A * 1.12 && !mesa && !lado); c.toggle('baixo', c.contains('deitado') && A < 520);
+  const col = Math.round(Math.min(340, Math.max(150, L * 0.23))); corpo.style.setProperty('--col', col + 'px');
+  c.toggle('compacta', !c.contains('deitado') || col < 250);
   // resolução interna modesta: é parte do visual e alivia celulares simples
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2, Math.max(0.6, 620 / Math.min(L, A))));
   renderer.setSize(L, A, false);
   if (tela === 'jogo') ajustarCozinha();
 }
 function ajustarCozinha() {
-  const maior = Math.max(...partida.fase.receitas.map((r) => RECEITAS[r].camadas.length));
-  const linhas = maior + 2 + (partida.fase.fritas ? 2.6 : 0) + (partida.fase.bebida ? 1.3 : 0);
-  corpo.style.setProperty('--alt-comandas', Math.min(34 + linhas * 16, A * (A < 760 ? 0.17 : 0.23)) + 'px');
-  const r = $('#livre').getBoundingClientRect(), 
-    // fica a planta em que as estações saem maiores na tela
-    modo = corpo.classList.contains('deitado') || Math.min(r.width / 13, r.height / 8) > Math.min(r.width / 7.8, r.height / 10) ? 'larga' : 'alta';
-  if (partida.planta.modo !== modo) { partida.usarPlanta(modo); cozinha.montar(); }
-  camera.fov = 32;
-  nevoa(cozinha.cena, enquadrar(camera, cozinha.pontos, { angulo: modo === 'larga' ? 0.88 : 0.98, larg: L, alt: A, livre: { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom } }));
+  const c = corpo.classList, seg = window.viewport?.segments, r = $('#comandas').getBoundingClientRect();
+  const x0 = c.contains('dobra-lado') ? seg[1].left + 4 : c.contains('deitado') ? r.right + 8 : 4;
+  cozinha.montar({ larg: L, alt: A, x0, x1: L - 4, mesa: c.contains('dobra-mesa') });
+  corpo.style.setProperty('--rua', cozinha.faixas.balcao + 'px'); corpo.style.setProperty('--x0', x0 + 'px');
   desenharNomes();
 }
+const TECLAS = [...'1234567890qwertyuio', 'n', 'm', 'b'];
+const NOME_FIXO = { caixa: 'Caixa', retirada: 'Retirada', lixo: 'Lixo', frita: 'Batata frita' };
+const ATALHO = { caixa: 'C', retirada: 'espaço', lixo: 'X', frita: 'F' };
+let atalhos = {};
+/** Etiquetas dos alvos, por cima do 3D. */
 function desenharNomes() {
-  const n = $('#nomes'); n.replaceChildren();
-  if (tela !== 'jogo') return;
-  for (const e of Object.values(partida.estacoes)) {
-    if (e.tipo === 'bancada') continue;
-    const s = document.createElement('span'), lateral = e.lado === 'esq' || e.lado === 'dir', p = lateral ? naTela(camera, e.x, 0.85, e.z + 0.4, L, A) : naTela(camera, e.x, 0.4, e.z + 0.62, L, A);
-    s.textContent = NOMES[e.tipo]; s.style.left = p.x + 'px'; s.style.top = p.y + 'px'; n.append(s);
+  const n = $('#nomes'); n.replaceChildren(); atalhos = { KeyC: 'caixa', Space: 'retirada', KeyX: 'lixo', KeyF: 'frita' };
+  let k = 0;
+  for (const z of cozinha.zonas) {
+    const [tipo, arg] = z.id.split(':');
+    let nome = NOME_FIXO[tipo] ?? '', tecla = ATALHO[tipo] ?? '';
+    if (tipo === 'pao') nome = PAES[arg].curto; if (tipo === 'ing') nome = INGREDIENTES[arg].curto;
+    if (tipo === 'refri') { const [s0, zero] = arg.split('-'); nome = SABORES[s0].nome + (zero ? ' zero' : ''); }
+    if (tipo === 'pao' || tipo === 'ing') { const t = TECLAS[k++]; if (t) { tecla = t.toUpperCase(); atalhos[/\d/.test(t) ? 'Digit' + t : 'Key' + tecla] = z.id; } }
+    if (tipo === 'tabua') { tecla = 'JKL'[arg]; atalhos['Key' + tecla] = z.id; }
+    if (tipo === 'boca') { tecla = 'ASDG'[arg]; atalhos['Key' + tecla] = z.id; }
+    const s = document.createElement('span'); s.className = tipo; s.innerHTML = `${nome}<kbd>${tecla}</kbd>`; if (!nome) s.classList.add('so-tecla');
+    s.style.left = z.x + z.w / 2 + 'px'; s.style.top = z.y + z.h - 2 + 'px'; s.style.maxWidth = z.w - 2 + 'px'; n.append(s);
   }
+}
+/** Encosta uma moldura num alvo; sem alvo, some. */
+function moldura(el, id) {
+  const z = id && cozinha.zonas.find((q) => q.id === id);
+  el.hidden = !z; if (!z) return;
+  const st = el.style; st.left = z.x + 'px'; st.top = z.y + 'px'; st.width = z.w + 'px'; st.height = z.h + 'px';
 }
 
 // ---------- telas ----------
 function mostrar(nova) {
   tela = nova;
   $('#titulo').hidden = nova !== 'titulo'; $('#mapa').hidden = nova !== 'mapa'; hud.hidden = nova !== 'jogo';
-  desenharNomes();
+  if (nova !== 'jogo') { $('#nomes').replaceChildren(); $('#mira').hidden = $('#ativa').hidden = true; }
   som.musica(nova === 'jogo' ? 'jogo' : 'mapa');
   medir();
 }
@@ -115,16 +129,17 @@ function oficina() {
     <div class="botoes"><button class="bt claro" data-a="fechar">Voltar ao mapa</button></div>`, true);
 }
 const REGRAS = `<ul class="regras">
-  <li><b>Caixa</b><span>Anote o pedido do primeiro da fila. Ele ganha uma senha e uma comanda.</span></li>
-  <li><b>Chapa</b><span>Carnes, ovo e bacon saem crus da geladeira. Tire no ponto, antes de queimar.</span></li>
-  <li><b>Ordem</b><span>Pegue o pão e monte de baixo para cima, seguindo os números da comanda.</span></li>
-  <li><b>Bancada</b><span>Deixe um lanche pela metade ali para liberar as mãos.</span></li>
-  <li><b>Entrega</b><span>Entregue cada item. Com tudo pronto, a senha é chamada.</span></li>
+  <li><b>Caixa</b><span>Anote o pedido da fila da esquerda. O cliente ganha uma senha e vai para a fila da retirada.</span></li>
+  <li><b>Chapa</b><span>Toque numa carne, no ovo ou no bacon e ele vai para a chapa. Tire no ponto, antes de queimar.</span></li>
+  <li><b>Ordem</b><span>Toque no pão e monte de baixo para cima, seguindo os números da comanda.</span></li>
+  <li><b>Tábuas</b><span>Dá para montar mais de um lanche. Toque numa tábua para trabalhar nela.</span></li>
+  <li><b>Retirada</b><span>Toque para passar o lanche da tábua ao balcão. Com tudo pronto, a senha é chamada.</span></li>
+  <li><b>Refri</b><span>Um toque na geladeira já manda a lata para a retirada.</span></li>
   <li><b>Gorjeta</b><span>Só para pedido perfeito, entregue antes de o tempo passar da marca.</span></li>
   <li><b>Estrelas</b><span>Lanche fora de ordem vale menos e custa a terceira estrela.</span></li></ul>`;
 const CONTROLES = matchMedia('(pointer: coarse)').matches
-  ? 'Toque numa estação para ir até lá. Arraste o dedo no cenário para andar livremente. Escolha os ingredientes nos botões.'
-  : 'Clique numa estação ou ande com WASD ou setas. Números escolhem o ingrediente, espaço faz a ação e P pausa.';
+  ? 'Você está dentro do trailer e tudo fica ao alcance da mão: é só tocar.'
+  : 'Você está dentro do trailer: clique em tudo, ou use as teclas marcadas em cada item. P pausa.';
 function ajuda(volta = 'fechar') { abrir(`<h2>Como jogar</h2><p>${CONTROLES}</p>${REGRAS}<div class="botoes"><button class="bt" data-a="${volta}">Entendi</button></div>`); }
 function ajustes() {
   const l = (id, t) => `<label class="ajuste">${t}<input type="checkbox" data-opcao="${id}" ${salvo[id] ? 'checked' : ''}></label>`;
@@ -138,10 +153,9 @@ function pausar() { if (tela !== 'jogo' || partida.fim) return; pausado = true; 
 function comecar(n) {
   fechar(); pausado = false;
   partida = new Partida({ fase: n, melhorias: melhorias() });
-  cozinha = new Cozinha3D(partida, melhorias());
-  $('#fase-nome').textContent = `${n}. ${partida.fase.nome}`; $('#comandas').replaceChildren(); comandas.clear(); chaveDoca = null; $('#painel-senha').className = ''; avisar('');
+  cozinha = new Janela3D(partida, melhorias());
+  $('#fase-nome').textContent = `${n}. ${partida.fase.nome}`; $('#comandas').replaceChildren(); comandas.clear(); $('#painel-senha').className = ''; avisar('');
   mostrar('jogo');
-  if (window.visualViewport) renderer.compile(cozinha.cena, camera);
 }
 function resultado() {
   const f = partida.fim, n = partida.n, antes = salvo.estrelas[n] ?? 0, tol = errosTolerados(f.clientes);
@@ -149,7 +163,7 @@ function resultado() {
   som.musica(null); som.tocar(f.estrelas ? 'vitoria' : 'derrota');
   const prox = n < 12 ? situacao(n + 1) : null;
   const falta = f.estrelas === 3 ? (n === 12 ? 'Você zerou o Podrão. A avenida inteira quer lanche!' : 'Turno impecável!')
-    : f.estrelas === 0 ? 'Muita gente foi embora sem comer. Tente adiantar as carnes na chapa.'
+    : f.estrelas === 0 ? 'Muita gente foi embora sem comer. Ponha as carnes na chapa assim que anotar o pedido.'
     : f.foraDeOrdem ? 'Teve lanche fora de ordem. Siga os números da comanda, de baixo para cima.'
     : `Para 3 estrelas, ${tol ? `no máximo ${tol} pedido pode falhar` : 'todos os pedidos precisam sair perfeitos'}.`;
   abrir(`<div class="centro"><h2>${f.estrelas ? 'Fim do turno' : 'Turno difícil'}</h2><div class="estrelas estrelonas" role="img" aria-label="${f.estrelas} de 3 estrelas">${estrelasHtml(f.estrelas)}</div><p>${falta}</p></div>
@@ -191,11 +205,11 @@ const comandas = new Map();
 const img = (k) => `<img src="${icones[k]}" alt="">`;
 const linhaIng = (id, i, cl) => `<li class="${cl}"><small>${i + 1}</small>${img(id)}${INGREDIENTES[id].curto}</li>`;
 function andamento(p) {
-  // qual item de cada comanda está na mão ou na bancada, e até onde foi
+  // qual item de cada comanda está em alguma tábua, e até onde foi
   const m = new Map(), usados = new Set();
-  for (const o of [p.jogador.mao, ...Object.values(p.estacoes).filter((e) => e.tipo === 'bancada').map((e) => e.item)]) {
-    const a = alvoDe(p, o, usados);
-    if (a) { usados.add(a.item); m.set(a.item, { feitas: o.camadas?.length ?? 1, naMao: o === p.jogador.mao }); }
+  for (const i of new Set([p.ativa, ...p.tabuas.keys()])) {
+    const o = p.tabuas[i], a = alvoDe(p, o, usados);
+    if (a) { usados.add(a.item); m.set(a.item, { feitas: o.camadas.length, ativa: i === p.ativa }); }
   }
   return m;
 }
@@ -211,7 +225,7 @@ function desenharComandas() {
       const l = c.itens[0];
       el.innerHTML = `<header><b>${c.senha}</b><span>${l.nome}</span></header><div class="tempo"><i></i></div>` + c.itens.map((it, i) => {
         const a = prog.get(it), fim = c.notas[i] ? 'entregue' : '';
-        const cl = (k) => (!a ? '' : k < a.feitas ? 'feita' : k === a.feitas && a.naMao ? 'proxima' : '');
+        const cl = (k) => (!a ? '' : k < a.feitas ? 'feita' : k === a.feitas && a.ativa ? 'proxima' : '');
         if (it.tipo === 'bebida') { const s = it.sabor + (it.zero ? '-zero' : ''); return `<ol class="${fim}"><li class="pao ${a ? 'feita' : ''}">${img('refri-' + s)}${SABORES[it.sabor].nome} ${it.zero ? 'zero' : 'normal'}</li></ol>`; }
         const cam = it.camadas.map((id, k) => linhaIng(id, k, cl(k))).reverse().join('');
         if (it.tipo === 'batata') return `<ol class="${fim}">${cam}<li class="pao ${a ? 'feita' : ''}">${img('batata')}Batata frita</li></ol>`;
@@ -223,30 +237,6 @@ function desenharComandas() {
   }
   for (const [s, el] of comandas) if (!vivas.has(s)) { el.remove(); comandas.delete(s); }
 }
-
-// ---------- doca ----------
-let chaveDoca = null, opcoesAtuais = [];
-const nomeDe = (o) => o.tipo === 'cru' ? `${INGREDIENTES[o.ing].curto} (cru)` : o.tipo === 'ingrediente' ? INGREDIENTES[o.ing].nome : o.tipo === 'queimado' ? 'Queimado' : o.tipo === 'bebida' ? `${SABORES[o.sabor].nome}${o.zero ? ' zero' : ''}` : '';
-function desenharDoca() {
-  const p = partida, j = p.jogador, id = j.destino ? null : j.foco, e = id && p.estacoes[id];
-  const ops = id ? p.opcoesDe(id) : [], acao = id && !ops.length ? p.acaoDe(id) : '';
-  const mostraDica = dica && dica.id === id ? dica.op ?? 'acao' : '';
-  const chave = JSON.stringify([id, ops, acao, j.mao, mostraDica, !!j.destino]);
-  if (chave === chaveDoca) return;
-  chaveDoca = chave; opcoesAtuais = ops;
-  const m = j.mao;
-  $('#na-mao').innerHTML = !m ? '' : m.tipo === 'lanche' ? img('pao-' + m.pao) + m.camadas.map(img).join('') : m.tipo === 'batata' ? img('batata') + m.camadas.map(img).join('') : m.tipo === 'bebida' ? img(`refri-${m.sabor}${m.zero ? '-zero' : ''}`) + nomeDe(m) : m.tipo === 'queimado' ? img('caveira') + nomeDe(m) : img(m.ing) + nomeDe(m);
-  $('#doca-titulo').textContent = e ? NOMES[e.tipo] : m ? 'Na mão' : '';
-  const b = $('#doca-botoes'); b.className = ops.length > 4 || (ops.length > 3 && corpo.classList.contains('deitado')) ? 'muitos' : ''; b.style.setProperty('--cols', Math.ceil(ops.length / 2));
-  b.innerHTML = ops.length ? ops.map((o, i) => `<button class="op ${mostraDica === o.op ? 'dica' : ''}" data-op="${o.op}"><kbd>${i + 1}</kbd>${img(o.icone)}<span>${o.nome}</span></button>`).join('')
-    : acao ? `<button class="op acao ${mostraDica ? 'dica' : ''}" data-op="">${acao}</button>` : `<p class="vazia">${j.destino ? '' : 'Toque numa estação da kombi'}</p>`;
-}
-$('#doca').addEventListener('pointerdown', (ev) => {
-  const b = ev.target.closest('.op');
-  if (b && ev.button === 0) { ev.preventDefault(); agir(b.dataset.op || null); }
-});
-$('#doca').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.dataset.op !== undefined) agir(ev.target.dataset.op || null); });
-function agir(op) { if (partida && !pausado && partida.jogador.foco && !partida.jogador.destino) partida.interagir(partida.jogador.foco, op); }
 
 // ---------- avisos ----------
 let fimAviso = 0, fimSenha = 0;
@@ -269,54 +259,38 @@ function eventos() {
 }
 
 // ---------- controles ----------
-const teclas = new Set(), manche = $('#manche');
 let toque = null;
-const RUMOS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+function agir(alvo) { if (alvo && partida && !pausado && !partida.fim) { partida.tocar(alvo); tempoDica = 0; } }
 addEventListener('keydown', (ev) => {
-  if (ev.code === 'Escape' || ev.code === 'KeyP') {
+  if (ev.code === 'Escape' || ev.code === 'KeyP' && !ev.repeat) {
     if (tela === 'jogo' && !partida.fim) pausado ? ACOES.continuar() : pausar(); else if (tela !== 'jogo' && !janela.hidden) ACOES.fechar();
     return;
   }
-  if (tela !== 'jogo' || pausado || !janela.hidden) return;
-  if (RUMOS[ev.code]) { teclas.add(ev.code); ev.preventDefault(); return; }
-  if (ev.repeat) return;
-  if (ev.code === 'Space' || ev.code === 'KeyE') { ev.preventDefault(); if (opcoesAtuais.length < 2) agir(opcoesAtuais[0]?.op ?? null); }
-  const n = /^(?:Digit|Numpad)([1-9])$/.exec(ev.code);
-  if (n && opcoesAtuais[n[1] - 1]) agir(opcoesAtuais[n[1] - 1].op);
+  if (tela !== 'jogo' || pausado || !janela.hidden || ev.repeat || ev.ctrlKey || ev.metaKey || !atalhos[ev.code]) return;
+  ev.preventDefault(); agir(atalhos[ev.code]);
 });
-addEventListener('keyup', (ev) => teclas.delete(ev.code));
-addEventListener('blur', () => teclas.clear());
 
 canvas.addEventListener('pointerdown', (ev) => {
+  // na cozinha vale o encostar do dedo, e dois dedos podem tocar juntos
+  if (tela === 'jogo') { agir(!pausado && cozinha.alvoEm(ev.clientX, ev.clientY)); return; }
   if (toque) return;
   canvas.setPointerCapture(ev.pointerId);
-  toque = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, uy: ev.clientY, vx: 0, vy: 0, t: performance.now(), arrastou: false };
+  toque = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, uy: ev.clientY, arrastou: false };
 });
 canvas.addEventListener('pointermove', (ev) => {
   if (toque?.id !== ev.pointerId) return;
-  const dx = ev.clientX - toque.x, dy = ev.clientY - toque.y, d = Math.hypot(dx, dy);
-  if (!toque.arrastou && d > 14) { toque.arrastou = true; if (tela === 'jogo') { manche.style.display = 'block'; manche.style.left = toque.x + 'px'; manche.style.top = toque.y + 'px'; } }
-  if (!toque.arrastou) return;
-  if (tela === 'mapa') { mapa3d.arrastar((toque.uy - ev.clientY) * 0.028); toque.uy = ev.clientY; return; }
-  const k = Math.min(1, 44 / d); toque.vx = dx * k / 44; toque.vy = dy * k / 44;
-  manche.firstElementChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+  if (Math.hypot(ev.clientX - toque.x, ev.clientY - toque.y) > 14) toque.arrastou = true;
+  if (toque.arrastou && tela === 'mapa') { mapa3d.arrastar((toque.uy - ev.clientY) * 0.028); toque.uy = ev.clientY; }
 });
 function soltar(ev) {
   if (toque?.id !== ev.pointerId) return;
-  const t = toque; toque = null; manche.style.display = 'none'; manche.firstElementChild.style.transform = '';
+  const t = toque; toque = null;
   if (t.arrastou || ev.type === 'pointercancel') return;
-  if (tela === 'jogo' && !pausado) tocarCozinha(t.x, t.y); else if (tela === 'mapa') tocarMapa(t.x, t.y);
+  if (tela === 'mapa') tocarMapa(t.x, t.y);
 }
 canvas.addEventListener('pointerup', soltar); canvas.addEventListener('pointercancel', soltar);
 
 function maisPerto(lista, x, y, max) { let m = null, dm = max; for (const [id, p] of lista) { const d = Math.hypot(p.x - x, p.y - y); if (d < dm) { dm = d; m = id; } } return m; }
-function tocarCozinha(x, y) {
-  const l = Object.values(partida.estacoes).map((e) => [e.id, naTela(camera, e.x, 0.75, e.z, L, A)]);
-  const escala = Math.abs(naTela(camera, 1.2, 0.75, 0, L, A).x - naTela(camera, 0, 0.75, 0, L, A).x);
-  const c = partida.clienteNoCaixa(); if (c) l.push(['caixa', naTela(camera, c.x, 0.6, c.z, L, A)]);
-  const id = maisPerto(l, x, y, escala * 0.95);
-  if (id) partida.irPara(id);
-}
 function tocarMapa(x, y) {
   const l = FASES.map((_, i) => [i + 1, naTela(camera, mapa3d.ponto(i + 1).x - 0.4, 0.4, mapa3d.ponto(i + 1).z, L, A)]);
   const n = maisPerto(l, x, y, 70); if (n) { som.tocar('toque'); escolher(n); }
@@ -324,17 +298,11 @@ function tocarMapa(x, y) {
 addEventListener('contextmenu', (ev) => ev.preventDefault());
 
 // ---------- laço ----------
-function movimento() {
-  let x = 0, z = 0;
-  for (const t of teclas) { x += RUMOS[t][0]; z += RUMOS[t][1]; }
-  if (toque?.arrastou) { x += toque.vx; z += toque.vy; }
-  return { x, z };
-}
 function quadro(dt) {
   const agora = performance.now();
   if (tela === 'jogo') {
     if (!pausado && !partida.fim) {
-      partida.atualizar(dt, movimento());
+      partida.atualizar(dt);
       tempoDica -= dt;
       const usar = salvo.dicas && partida.n <= 3;
       if (tempoDica <= 0) { tempoDica = 0.15; dica = usar ? proximoPasso(partida) : null; }
@@ -342,13 +310,15 @@ function quadro(dt) {
     }
     if (agora > fimSenha) $('#painel-senha').className = '';
     eventos();
-    if (!pausado) cozinha.atualizar(dt, dica);
-    desenharComandas(); desenharDoca();
+    if (!pausado) cozinha.atualizar(dt);
+    desenharComandas();
+    moldura($('#mira'), !partida.fim && dica?.alvo); moldura($('#ativa'), 'tabua:' + partida.ativa);
     $('#c-clientes').textContent = `${partida.placar.atendidos + partida.placar.perdidos}/${partida.fase.clientes}`; $('#c-gorjeta').textContent = partida.placar.gorjeta;
     if (!pausado && !partida.fim) som.musica(partida.pedidos.some((p) => p.resta / p.max < 0.35) ? 'pressa' : 'jogo');
-    renderer.render(cozinha.cena, camera);
+    renderer.render(cozinha.cena, cozinha.camera);
     return;
   }
+  mapa3d.titulo = tela === 'titulo';
   mapa3d.parada = tela === 'titulo' ? Math.sin(agora / 2600) * 0.5 - 0.75 : undefined;
   mapa3d.atualizar(dt);
   if (tela === 'titulo') {
@@ -378,4 +348,4 @@ requestAnimationFrame(laco);
 $('#carregando').style.opacity = 0; setTimeout(() => $('#carregando').remove(), 450);
 
 // ganchos usados pelos testes no navegador
-window.podrao = { posicao: (id) => { const e = partida.estacoes[id]; return naTela(camera, e.x, 0.75, e.z, L, A); }, get partida() { return partida; }, get tela() { return tela; }, comecar, irAoMapa, salvo, renderer, proximoPasso, parar: () => { manual = true; }, quadro, soltar: () => { manual = false; requestAnimationFrame(laco); } };
+window.podrao = { posicao: (id) => { const z = cozinha.zonas.find((q) => q.id === id); return { x: z.x + z.w / 2, y: z.y + z.h / 2 }; }, get partida() { return partida; }, get tela() { return tela; }, comecar, irAoMapa, salvo, renderer, proximoPasso, parar: () => { manual = true; }, quadro, soltar: () => { manual = false; requestAnimationFrame(laco); } };

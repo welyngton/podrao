@@ -4,7 +4,7 @@ import { FASES, MELHORIAS, RECEITAS, INGREDIENTES } from '../src/dados.js';
 import { Partida } from '../src/partida.js';
 import { proximoPasso } from '../src/ajudante.js';
 import { dividirTela } from '../src/bancada.js';
-import { avaliarItem, estrelasDe, situacaoDaFase, fecharPedido, gerarPedidos, criarSorteio } from '../src/regras.js';
+import { avaliarItem, estrelasDe, situacaoDaFase, fecharPedido, gerarPedidos, criarSorteio, MAX_PEDIDO } from '../src/regras.js';
 
 const exigidas = (n) => new Set(Object.keys(MELHORIAS).filter((m) => MELHORIAS[m].exigida <= n));
 
@@ -128,4 +128,21 @@ test('as gorjetas pagam as melhorias exigidas sem repetir fase', () => {
     assert.ok(caixa >= 0, `faltou ${-caixa} para a fase ${n}`);
     caixa += jogar(n, { reflexo: 1, melhorias: new Set(tem) }).gorjeta;
   }
+});
+
+test('todo cardápio tem pedidos com uma e com duas porções', () => {
+  const dobrados = new Set();
+  for (let n = 1; n <= 12; n++) for (let s = 1; s <= 20; s++) {
+    const lanches = gerarPedidos(n, criarSorteio(s)).map((itens) => itens[0]);
+    const dobro = (l) => l.camadas.filter((x, i) => l.camadas[i - 1] === x);
+    assert.ok(lanches.some((l) => dobro(l).some((x) => INGREDIENTES[x].chapa)), `fase ${n}: ninguém pediu carne em dobro`);
+    assert.ok(lanches.some((l) => !dobro(l).length), `fase ${n}: só tem dobro`);
+    for (const l of lanches) {
+      assert.ok(l.camadas.length <= MAX_PEDIDO);
+      for (const x of dobro(l)) if (l.nome !== 'Dog Duplo') { assert.ok(l.obs.includes('2'), 'a comanda avisa do dobro'); dobrados.add(x); }
+    }
+  }
+  assert.ok(dobrados.has('salsicha') && dobrados.has('hamburguer') && dobrados.has('milho') && dobrados.has('cheddar'));
+  const pedido = { tipo: 'lanche', pao: 'dog', camadas: ['salsicha', 'salsicha', 'molho'] };
+  assert.ok(avaliarItem({ ...pedido, camadas: ['salsicha', 'molho'] }, pedido).nota < 1, 'uma salsicha só não vale por duas');
 });

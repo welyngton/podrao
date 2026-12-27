@@ -2,14 +2,14 @@
 
 export const INGREDIENTES = {
   // proteínas: saem cruas do armário e precisam passar na chapa
-  salsicha:    { nome: 'Salsicha', curto: 'Salsicha', de: 'geladeira', cor: '#c8452f', preco: 2, chapa: 5 },
-  hamburguer:  { nome: 'Hambúrguer', curto: 'Hambúrg.', de: 'geladeira', cor: '#6b3a22', preco: 4, chapa: 7 },
-  frango:      { nome: 'Filé de frango', curto: 'Frango', de: 'geladeira', cor: '#e2b06a', preco: 4, chapa: 7 },
-  peixe:       { nome: 'Filé de peixe', curto: 'Peixe', de: 'geladeira', cor: '#dfd3b8', preco: 5, chapa: 6 },
-  pernil:      { nome: 'Pernil', curto: 'Pernil', de: 'geladeira', cor: '#b9694a', preco: 5, chapa: 8 },
-  boi:         { nome: 'Filé de boi', curto: 'Boi', de: 'geladeira', cor: '#7c2f22', preco: 6, chapa: 8 },
-  bacon:       { nome: 'Bacon', curto: 'Bacon', de: 'geladeira', cor: '#b3392e', preco: 2, chapa: 4 },
-  ovo:         { nome: 'Ovo', curto: 'Ovo', de: 'geladeira', cor: '#ffcf3a', preco: 1, chapa: 4 },
+  salsicha:    { nome: 'Salsicha', curto: 'Salsicha', de: 'geladeira', cor: '#c8452f', preco: 2, dois: '2 salsichas', chapa: 5 },
+  hamburguer:  { nome: 'Hambúrguer', curto: 'Hambúrg.', de: 'geladeira', cor: '#6b3a22', preco: 4, dois: '2 hambúrgueres', chapa: 7 },
+  frango:      { nome: 'Filé de frango', curto: 'Frango', de: 'geladeira', cor: '#e2b06a', preco: 4, dois: '2 filés de frango', chapa: 7 },
+  peixe:       { nome: 'Filé de peixe', curto: 'Peixe', de: 'geladeira', cor: '#dfd3b8', preco: 5, dois: '2 filés de peixe', chapa: 6 },
+  pernil:      { nome: 'Pernil', curto: 'Pernil', de: 'geladeira', cor: '#b9694a', preco: 5, dois: '2 pernis', chapa: 8 },
+  boi:         { nome: 'Filé de boi', curto: 'Boi', de: 'geladeira', cor: '#7c2f22', preco: 6, dois: '2 filés de boi', chapa: 8 },
+  bacon:       { nome: 'Bacon', curto: 'Bacon', de: 'geladeira', cor: '#b3392e', preco: 2, dois: '2 bacons', chapa: 4 },
+  ovo:         { nome: 'Ovo', curto: 'Ovo', de: 'geladeira', cor: '#ffcf3a', preco: 1, dois: '2 ovos', chapa: 4 },
   // panelas e latas
   molho:       { nome: 'Molho', curto: 'Molho', de: 'quentes', cor: '#d8321f', preco: 1 },
   milho:       { nome: 'Milho', curto: 'Milho', de: 'quentes', cor: '#ffd02e', preco: 1 },
@@ -77,9 +77,10 @@ export const MELHORIAS = {
   pote:       { nome: 'Pote de gorjeta', preco: 35, desc: 'As gorjetas rendem 25% a mais.' },
 };
 
-const f = (o) => ({ fritas: 0, bebida: 0, variacao: 0, ...o });
+// "dobro" = chance de o cliente pedir uma camada em dose dupla.
+const f = (o) => ({ dobro: 0.35, fritas: 0, bebida: 0, variacao: 0, ...o });
 export const FASES = [
-  f({ nome: 'Rua de Casa', dica: 'Os lanches são montados de baixo para cima, na ordem da comanda.', clientes: 5, ritmo: 2.6, abertos: 2, folga: 1.7, receitas: ['dogSimples', 'dogRua'] }),
+  f({ nome: 'Rua de Casa', dica: 'Os lanches são montados de baixo para cima, na ordem da comanda. Tem cliente que pede duas salsichas!', dobro: 0.2, clientes: 5, ritmo: 2.6, abertos: 2, folga: 1.7, receitas: ['dogSimples', 'dogRua'] }),
   f({ nome: 'Praça da Matriz', dica: 'Chegou o hambúrguer. A chapa queima: tire a carne no ponto.', clientes: 6, ritmo: 2.5, abertos: 2, folga: 1.6, receitas: ['dogSimples', 'dogMilho', 'xBurger'] }),
   f({ nome: 'Porta da Escola', dica: 'A criançada quer batata frita. A fritadeira rende duas porções.', clientes: 6, ritmo: 2.4, abertos: 3, folga: 1.55, receitas: ['dogRua', 'dogMilho', 'xBurger'], fritas: 0.5 }),
   f({ nome: 'Pista de Skate', dica: 'Refri com ou sem açúcar: lata preta é zero.', clientes: 7, ritmo: 2.35, abertos: 3, folga: 1.5, receitas: ['dogPure', 'xBurger', 'xEgg'], fritas: 0.3, bebida: 0.55 }),

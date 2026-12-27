@@ -1,6 +1,6 @@
 // Cena da fase, vista de dentro do trailer: a janela para a rua em cima e, descendo
 // até o jogador, o balcão, a geladeira, a chapa com as tábuas e o armário.
-import { T, Molde, chao, textura } from './molde.js';
+import { T, Molde, modelo, chao, textura } from './molde.js';
 import { coisa, ingrediente, lanche, bebida } from './comidas.js';
 import { criarCliente } from './gente.js';
 import { letreiro } from './kombi.js';
@@ -10,7 +10,14 @@ import { INGREDIENTES } from './dados.js';
 
 const INOX = '#c3c9ce', MADEIRA = '#b57a42', VERDE = '#1f9c8a', CREME = '#fff0cf';
 const OLHO = 2.1, BALCAO = 1.05, FOV = 60, QUEDA = 0.44; // altura dos olhos, do balcão, lente e inclinação
-const RUA = -6.5;
+const RUA = -6.5, DEGRAU = 0.3; // quem retira sobe um degrau, para o rosto aparecer acima da bandeja
+const LARGURA = { lanche: 0.98, batata: 0.62, bebida: 0.36 };
+const suave = (t) => t * t * (3 - 2 * t), limitar = (t) => Math.max(0, Math.min(1, t));
+const raiosTex = () => textura('raios', 128, 128, (x) => {
+  x.translate(64, 64);
+  for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); const g = x.createLinearGradient(0, 0, 0, 62); g.addColorStop(0, 'rgba(255,236,150,.95)'); g.addColorStop(1, 'rgba(255,214,70,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(-3, 0); x.lineTo(-13, 62); x.lineTo(13, 62); x.lineTo(3, 0); x.fill(); }
+});
+const estrelaTex = () => textura('estrela', 32, 32, (x) => { x.translate(16, 16); x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 6 : 15, a = (i * Math.PI) / 5 - Math.PI / 2; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); });
 const ang = (f) => QUEDA + Math.atan((2 * f - 1) * Math.tan((FOV * Math.PI) / 360));
 
 const fumacaTex = () => textura('fumaca', 32, 32, (x) => { const g = x.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); });
@@ -35,7 +42,73 @@ export class Janela3D {
 
     this.clientes = new Map();
     this.fumacas = Array.from({ length: 24 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: fumacaTex(), transparent: true, depthWrite: false })); s.visible = false; this.cena.add(s); return s; });
+    this.estrelas = Array.from({ length: 36 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: estrelaTex(), transparent: true, depthWrite: false })); s.visible = false; this.cena.add(s); return s; });
+    this.voos = []; this.bandejas = new Map(); this.moedas = [];
     this.relogio = 0; this.proximaFumaca = 0;
+  }
+
+  // ---------- retirada ----------
+  /** O item sai da tábua (ou da geladeira) e voa até o balcão. */
+  voar(item, de) {
+    const o = coisa(item, true), a = this.v[de].c.clone(), b = this.v.retirada.c.clone();
+    o.scale.multiplyScalar(0.42); this.cena.add(o); this.voos.push({ o, a, b, t: 0 });
+  }
+  /** Bandeja com o pedido inteiro, do jeito que o jogador montou. */
+  #bandeja(c) {
+    const itens = c.pedido.feitos, total = itens.reduce((t, i) => t + LARGURA[i.tipo], 0) + 0.12, v = this.v.retirada, g = new T.Group(), dentro = new T.Group();
+    const b = new Molde().redonda('#d4301f', total, 0.05, 0.72, 0.1, 0, 0, 0).redonda('#fff3d6', total - 0.1, 0.012, 0.62, 0.08, 0, 0.048, 0).fim(); b.traverse((q) => { if (q.isMesh) q.userData.proprio = true; }); dentro.add(b);
+    let x = -total / 2 + 0.06;
+    for (const it of itens) { const o = coisa(it, true); o.position.set(x + LARGURA[it.tipo] / 2, 0.06, 0); dentro.add(o); x += LARGURA[it.tipo]; }
+    const otimo = c.humor === 'feliz', raios = new T.Sprite(new T.SpriteMaterial({ map: raiosTex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); raios.position.set(0, 0.25, -0.35); raios.visible = otimo;
+    g.add(raios, dentro); this.cena.add(g);
+    return { g, raios, otimo, tam: Math.min(0.68, (v.w * 0.9) / total), t: 0, brilhou: false };
+  }
+  #estourar(p, n, cores, forca = 1) {
+    for (const s of this.estrelas) { if (n <= 0) return; if (s.visible) continue; const a = Math.random() * 6.28, f = (0.5 + Math.random() * 0.9) * forca; s.visible = true; s.position.copy(p); s.material.color.set(cores[n % cores.length]); s.userData = { vida: 1, vx: Math.cos(a) * f, vy: 0.5 + Math.random() * 1.3 * forca, vz: Math.sin(a) * f * 0.4, tam: 0.07 + Math.random() * 0.08 }; n--; }
+  }
+  /** Moedas da gorjeta pulando no balcão. */
+  gorjeta(id, valor) {
+    const b = this.bandejas.get(id); if (!b) return;
+    this.#estourar(b.g.position.clone().add(new T.Vector3(0, 0.25, 0.1)), 16, ['#ffd23c', '#fff3b0', '#ff8a5c']);
+    for (let i = 0; i < Math.min(9, valor); i++) { const o = modelo('moeda', (m) => m.cil('#f5b81c', 0.05, 0.05, 0.016, 0, 0, 0, 12).cil('#ffe07a', 0.036, 0.036, 0.02, 0, 0, 0, 12)); o.position.copy(b.g.position).add(new T.Vector3(0, 0.1, 0.05)); this.cena.add(o); this.moedas.push({ o, t: -i * 0.06, vx: (Math.random() - 0.6) * 0.8, vy: 1.5 + Math.random() * 0.6, vz: 0.5 + Math.random() * 0.45 }); }
+  }
+  /** Ponto da tela logo acima da bandeja, para o "+ R$". */
+  pontoDaBandeja(id) {
+    const b = this.bandejas.get(id); if (!b) return null;
+    const p = b.g.position.clone().add(new T.Vector3(0, 0.35, 0)).project(this.camera); return { x: ((p.x + 1) / 2) * this.larg, y: ((1 - p.y) / 2) * this.alt };
+  }
+  #retirada(dt) {
+    for (const v of [...this.voos]) {
+      v.t = Math.min(1, v.t + dt / 0.36); const k = suave(v.t);
+      v.o.position.lerpVectors(v.a, v.b, k); v.o.position.y += Math.sin(k * Math.PI) * 0.45; v.o.rotation.y = k * Math.PI * 2;
+      if (v.t >= 1) { this.cena.remove(v.o); this.voos.splice(this.voos.indexOf(v), 1); }
+    }
+    for (const m of [...this.moedas]) {
+      m.t += dt; if (m.t < 0) continue;
+      m.vy -= 6 * dt; m.o.position.x += m.vx * dt; m.o.position.z = Math.min(this.fundoBalcao, m.o.position.z + m.vz * dt); m.o.position.y += m.vy * dt; m.o.rotation.x += m.vy * dt * 6;
+      if (m.o.position.y < BALCAO + 0.02) { m.o.position.y = BALCAO + 0.02; m.vy = Math.abs(m.vy) * 0.42; m.vx *= 0.6; m.vz *= 0.6; if (m.vy < 0.25) { m.vy = 0; m.o.rotation.x = 0; } }
+      if (m.t > 1.7) { this.cena.remove(m.o); this.moedas.splice(this.moedas.indexOf(m), 1); }
+    }
+    for (const s of this.estrelas) if (s.visible) { const u = s.userData; u.vida -= dt * 1.1; if (u.vida <= 0) { s.visible = false; continue; } u.vy -= 2.6 * dt; s.position.x += u.vx * dt; s.position.y += u.vy * dt; s.position.z += u.vz * dt; s.scale.setScalar(u.tam * (0.5 + u.vida)); s.material.rotation += dt * 3; s.material.opacity = Math.min(1, u.vida * 2); }
+    const v = this.v.retirada, vivos = new Set();
+    for (const c of this.p.clientes) {
+      if (!c.resultado) continue;
+      vivos.add(c.id); c.lugarBandeja ??= c.lugar % 2;
+      let b = this.bandejas.get(c.id);
+      if (!b) { b = this.#bandeja(c); this.bandejas.set(c.id, b); }
+      b.t += dt;
+      const gente = this.clientes.get(c.id); if (!gente) continue;
+      // surge no balcão quando o último item pousa; depois vai para as mãos do cliente
+      const nasce = limitar((b.t - 0.3) / 0.28), pego = c.estado === 'saindo' ? 1 : suave(limitar((c.t - 1.05) / 0.45));
+      const ry = gente.rotation.y * pego, mx = gente.position.x + Math.sin(ry) * 0.5, mz = gente.position.z + Math.cos(ry) * 0.5;
+      const bx = v.c.x + c.lugarBandeja * 0.12, bz = v.c.z;
+      b.g.position.set(bx + (mx - bx) * pego, BALCAO + 0.03 + Math.sin(pego * Math.PI) * 0.16 + pego * (gente.position.y - DEGRAU + (gente.userData.pulo ?? 0) * 0.6), bz + (mz - bz) * pego);
+      b.g.rotation.y = ry;
+      b.g.scale.setScalar(b.tam * (1 - pego * 0.16) * nasce * (1 + Math.sin(nasce * Math.PI) * 0.35)); b.g.visible = nasce > 0;
+      b.raios.material.rotation = this.relogio * 0.9; b.raios.scale.setScalar(2.1 + Math.sin(this.relogio * 6) * 0.12); b.raios.material.opacity = c.estado === 'saindo' ? 0 : 0.85;
+      if (!b.brilhou && nasce >= 1) { b.brilhou = true; if (b.otimo) this.#estourar(b.g.position.clone().add(new T.Vector3(0, 0.2, 0.1)), 9, ['#fff3b0', '#ffd23c'], 0.7); }
+    }
+    for (const [id, b] of this.bandejas) if (!vivos.has(id)) { this.cena.remove(b.g); b.g.traverse((o) => { if (o.userData.proprio) o.geometry.dispose(); }); this.bandejas.delete(id); }
   }
 
   // ---------- da tela para o mundo ----------
@@ -70,6 +143,7 @@ export class Janela3D {
     const y2 = OLHO - (zc - z1) * af.bancada, z3 = zc - (OLHO - y2) / af.armario;
     cam.position.set(0, OLHO, zc); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const incl = 0.7, nRack = new T.Vector3(0, Math.cos(incl), Math.sin(incl)), cima = new T.Vector3(0, 1, 0), frente = new T.Vector3(0, 0, 1);
+    this.fundoBalcao = z1 - 0.08;
     this.planos = {
       balcao: { n: cima, d: BALCAO, giro: 0 }, geladeira: { n: frente, d: z1 + 0.02, giro: 0 }, bancada: { n: cima, d: y2, giro: 0 },
       armario: { n: nRack, d: nRack.dot(new T.Vector3(0, y2, z3)), giro: incl },
@@ -96,10 +170,11 @@ export class Janela3D {
       const t = new T.Mesh(new T.PlaneGeometry(l.h * 3.4, l.h * 0.85), new T.MeshLambertMaterial({ map: letreiro(), transparent: true })); t.userData.proprio = true; l.g.add(t);
     }
     // onde ficam as filas: abre em V para dar para ver quem está atrás
+    const alvoX = this.v.retirada.c.x * 0.85;
     const meia = Math.min(2.4, ((d - e) / 2) * (zc + 1.1) / zc), px = Math.min(1.5, meia * 0.5), abre = Math.min(0.95, meia * 0.32);
     this.filas = {
       fila: (i) => [-px - i * abre * (i % 2 ? 0.75 : 1), -0.85 - i * 0.85], espera: (i) => [px + (i + 0.35) * abre * (i % 2 ? 0.75 : 1), -1.0 - i * 0.85],
-      retirando: () => [px * 0.45, -0.6], saindo: (c) => (c.humor === 'bravo' && !c.pedido ? [-7, -2.6] : [7, -2.2]),
+      retirando: (c) => [alvoX + (c.lugar % 2) * 0.55, -0.62], saindo: (c) => (c.humor === 'bravo' && !c.pedido ? [-7, -2.6] : [7, -2.2]),
     };
     for (const c of p.clientes) c.pos = null;
   }
@@ -198,11 +273,12 @@ export class Janela3D {
       });
     });
     // o que já foi passado para a retirada, por comanda
-    const v = this.v.retirada, prontos = p.pedidos.flatMap((c) => c.itens.filter((_, i) => c.notas[i]));
-    this.#trocar(v, prontos.length ? JSON.stringify(prontos) : null, (g) => prontos.forEach((it, i) => { const o = coisa(it, true), s = Math.min(v.h * 1.1, (v.w * 0.78) / Math.max(3, prontos.length)); o.scale.multiplyScalar(s); o.position.set(-v.w * 0.36 + i * s * 1.02, 0.04, 0); g.add(o); }));
+    const v = this.v.retirada, prontos = p.pedidos.flatMap((c) => (c.feitos ?? []).filter(Boolean));
+    if (!this.voos.length) this.#trocar(v, prontos.length ? JSON.stringify(prontos) : null, (g) => prontos.forEach((it, i) => { const o = coisa(it, true), s = Math.min(v.h * 1.1, (v.w * 0.78) / Math.max(3, prontos.length)); o.scale.multiplyScalar(s); o.position.set(-v.w * 0.36 + i * s * 1.02, 0.04, 0); g.add(o); }));
     for (const q of Object.values(this.v)) if (q.queda) { const k = q.queda; k.t = Math.min(1, k.t + dt * 6); k.o.position.y = k.y + (1 - k.t * k.t) * 0.28; if (k.t >= 1) q.queda = null; }
     for (const s of this.fumacas) if (s.visible) { const u = s.userData; u.vida -= dt; if (u.vida <= 0) s.visible = false; else { s.position.y += dt * 0.35; s.scale.setScalar(u.tam * (0.35 + (1 - u.vida) * 0.7)); s.material.opacity = u.vida * 0.5; } }
     this.#gente(dt);
+    this.#retirada(dt);
   }
 
   #gente(dt) {
@@ -215,14 +291,16 @@ export class Janela3D {
       if (!c.pos) { c.pos = true; if (c.chegou) g.position.set(x, 0, z); }
       const dx = x - g.position.x, dz = z - g.position.z, d = Math.hypot(dx, dz), passo = Math.max(2.6, d * 2.2) * dt, andando = d > 0.04;
       if (d > passo) { g.position.x += (dx / d) * passo; g.position.z += (dz / d) * passo; } else { g.position.x = x; g.position.z = z; }
+      const alto = c.estado === 'retirando' ? DEGRAU : 0; g.position.y += (alto - g.position.y) * Math.min(1, dt * 7);
       // parado, olha para dentro do trailer
       const rumo = andando ? Math.atan2(dx, dz) : Math.atan2(-g.position.x * 0.5, 3);
       const giro = ((rumo - g.rotation.y + Math.PI * 5) % (Math.PI * 2)) - Math.PI; g.rotation.y += giro * Math.min(1, dt * 9);
       const frac = c.estado === 'espera' ? c.pedido.resta / c.pedido.max : c.estado === 'fila' ? c.espera / c.esperaMax : 1;
       g.userData.humor(c.humor === 'feliz' ? 'feliz' : c.humor === 'bravo' || c.humor === 'ruim' ? 'bravo' : frac < 0.35 ? 'bravo' : 'neutro');
-      const levando = c.estado === 'saindo' && c.humor !== 'bravo';
-      g.userData.animar(dt, { andando, segurando: levando, festa: c.estado === 'retirando' && c.humor === 'feliz' && !andando });
-      if (levando && !g.userData.lanche) { const o = coisa(c.pedido.itens[0], true); o.position.set(0, 0.72, 0.44); g.add(o); g.userData.lanche = o; }
+      // estica os braços para a bandeja e, se veio tudo certo, dá uns pulinhos com ela
+      const recebendo = c.estado === 'retirando' && c.t > 0.85, contente = c.humor === 'feliz' && c.estado === 'retirando' && c.t > 1.5;
+      const pulo = g.userData.pulo = contente ? Math.abs(Math.sin((c.t - 1.5) * 7.5)) * 0.13 : 0;
+      g.userData.animar(dt, { andando: andando && !contente, segurando: recebendo || (c.estado === 'saindo' && !!c.resultado), pulo });
     }
     for (const [id, g] of this.clientes) if (!vivos.has(id)) { this.cena.remove(g); this.clientes.delete(id); }
   }

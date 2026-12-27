@@ -242,16 +242,25 @@ function desenharComandas() {
 let fimAviso = 0, fimSenha = 0;
 function avisar(texto, erro = false) { const a = $('#aviso'); if (a.textContent !== texto) a.textContent = texto; a.className = erro ? 'erro' : ''; if (erro) fimAviso = performance.now() + 1700; }
 function painel(linha, sub, ruim) { const s = $('#painel-senha'); s.innerHTML = `${linha}<small class="${ruim ? 'ruim' : ''}">${sub}</small>`; s.className = 'on'; fimSenha = performance.now() + 2600; }
+function flutuar(cliente, texto) {
+  const p = cozinha.pontoDaBandeja(cliente); if (!p) return;
+  const e = document.createElement('b'); e.className = 'flutua'; e.textContent = texto; e.style.left = p.x + 'px'; e.style.top = p.y + 'px';
+  e.onanimationend = () => e.remove(); document.body.append(e); setTimeout(() => e.remove(), 1600);
+}
 function eventos() {
   for (const ev of partida.tirarEventos()) {
     if (ev.tipo === 'ok') som.tocar(ev.som);
     if (ev.tipo === 'nao') { som.tocar('nao'); avisar(ev.texto, true); }
     if (ev.tipo === 'pronto' || ev.tipo === 'queimou') som.tocar(ev.tipo);
+    if (ev.tipo === 'item') cozinha.voar(ev.item, ev.de);
     if (ev.tipo === 'item' && ev.motivo !== 'perfeito') avisar(ev.motivo === 'ordem' ? 'Ingredientes certos, ordem errada!' : 'Não era bem isso que pediram', true);
     if (ev.tipo === 'chamada') {
-      const r = ev.resultado; som.tocar('chamada'); if (r.gorjeta) som.tocar('gorjeta'); som.falar(`Senha ${ev.senha}!`);
-      painel(`SENHA ${String(ev.senha).padStart(2, '0')}`, r.gorjeta ? `Perfeito! Gorjeta de ${reais(r.gorjeta)}` : r.perfeito ? 'Certo, mas demorou' : ev.motivo === 'ordem' ? 'Fora de ordem' : 'Veio errado', !r.gorjeta);
-      if (r.gorjeta) navigator.vibrate?.(30);
+      const r = ev.resultado; som.tocar('chamada'); som.falar(`Senha ${ev.senha}!`);
+      painel(`SENHA ${String(ev.senha).padStart(2, '0')}`, r.gorjeta ? 'Pedido perfeito!' : r.perfeito ? 'Certo, mas demorou' : ev.motivo === 'ordem' ? 'Fora de ordem' : 'Veio errado', !r.gorjeta);
+    }
+    if (ev.tipo === 'retirou') {
+      const g = ev.resultado.gorjeta; som.tocar(g ? 'gorjeta' : 'pega');
+      if (g) { cozinha.gorjeta(ev.cliente, g); flutuar(ev.cliente, `+ ${reais(g)}`); navigator.vibrate?.(30); }
     }
     if (ev.tipo === 'perdido') { som.tocar('perdido'); painel(ev.senha ? `SENHA ${String(ev.senha).padStart(2, '0')}` : 'FILA', 'Cliente foi embora!', true); }
     if (ev.tipo === 'fim') setTimeout(() => { if (partida?.fim) resultado(); }, 900);

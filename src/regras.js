@@ -32,6 +32,18 @@ function variar(r, camadas, disponiveis) {
   return { camadas: [...camadas, entra], obs: `com ${INGREDIENTES[entra].curto.toLowerCase()}` };
 }
 
+/** Maior lanche que um pedido pode ter depois do dobro. */
+export const MAX_PEDIDO = 10;
+/** Dobra uma camada: duas salsichas, duas carnes ou dose dupla de outro ingrediente. */
+function dobrar(r, camadas, soCarne) {
+  const simples = camadas.filter((i) => camadas.indexOf(i) === camadas.lastIndexOf(i));
+  const carnes = simples.filter((i) => INGREDIENTES[i].chapa), outros = simples.filter((i) => !INGREDIENTES[i].chapa);
+  const lista = carnes.length && (soCarne || !outros.length || r() < 0.6) ? carnes : outros;
+  if (!lista.length || camadas.length >= MAX_PEDIDO) return { camadas, obs: '' };
+  const id = escolher(r, lista), k = camadas.indexOf(id), ing = INGREDIENTES[id];
+  return { camadas: [...camadas.slice(0, k), id, ...camadas.slice(k)], obs: ing.dois ?? `2x ${ing.curto.toLowerCase()}` };
+}
+
 /** Lista de pedidos da fase. O começo da lista passa por todas as receitas. */
 export function gerarPedidos(n, r) {
   const fase = FASES[n - 1];
@@ -41,6 +53,11 @@ export function gerarPedidos(n, r) {
     const rec = RECEITAS[i < fase.receitas.length ? fase.receitas[i] : escolher(r, fase.receitas)];
     let camadas = [...rec.camadas], obs = '';
     if (r() < fase.variacao) ({ camadas, obs } = variar(r, camadas, disponiveis));
+    // o terceiro cliente sempre quer carne em dobro; os outros, às vezes (na fase 1, só depois dele)
+    if (i === 2 || ((n > 1 || i > 2) && r() < fase.dobro)) {
+      const d = dobrar(r, camadas, i === 2);
+      camadas = d.camadas; obs = [obs, d.obs].filter(Boolean).join(', ');
+    }
     const itens = [{ tipo: 'lanche', nome: rec.nome, obs, pao: rec.pao, camadas }];
     // o segundo cliente sempre apresenta a novidade da fase
     if (r() < fase.fritas || (fase.fritas && i === 1)) {

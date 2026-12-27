@@ -1,5 +1,6 @@
 // Sons e música sintetizados na hora, sem arquivos.
-let ctx, geral, trilha, relogio, passo = 0, proximo = 0, ritmo = null;
+let ctx, geral, trilha;
+const VOLUME_TRILHA = 0.42, VOLUME_VOZ = 0.35;
 export const opcoes = { som: true, musica: true, voz: true };
 
 export function ligar() {
@@ -8,8 +9,8 @@ export function ligar() {
     if (!A) return;
     ctx = new A();
     geral = ctx.createGain(); geral.gain.value = 0.5; geral.connect(ctx.destination);
-    trilha = ctx.createGain(); trilha.gain.value = 0.16; trilha.connect(geral);
-    relogio = setInterval(agendar, 60);
+    trilha = ctx.createGain(); trilha.gain.value = VOLUME_TRILHA; trilha.connect(geral);
+    setInterval(atualizar, 150);
   }
   if (ctx.state === 'suspended') ctx.resume();
 }
@@ -50,34 +51,68 @@ const SONS = {
 };
 export function tocar(nome) { if (ctx && opcoes.som && ctx.state === 'running') SONS[nome]?.(ctx.currentTime); }
 
-// Levada em 16 passos: surdo, tamborim, cavaquinho em acordes e melodia curta.
-const ACORDES = [[261.6, 329.6, 392], [220, 261.6, 329.6], [293.7, 349.2, 440], [196, 246.9, 349.2]];
-const BAIXO = [130.8, 110, 146.8, 98];
-const TAMBORIM = [1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1];
-const MELODIA = [0, 0, 2, 0, 1, 0, 0, 2, 0, 0, 1, 0, 0, 2, 0, 0];
-export function musica(tipo) { ritmo = tipo; }
-function agendar() {
-  if (ctx.state !== 'running') return;
-  if (!ritmo || !opcoes.musica) { proximo = 0; return; }
-  if (proximo < ctx.currentTime) proximo = ctx.currentTime + 0.05;
-  const seg = 60 / { mapa: 92, jogo: 112, pressa: 134 }[ritmo] / 4;
-  while (proximo < ctx.currentTime + 0.18) {
-    const p = passo % 16, c = Math.floor(passo / 16) % 4, t = proximo;
-    if (p === 0 || p === 6 || p === 8) nota(BAIXO[c], t, 0.24, 'triangle', p === 8 ? 0.9 : 0.6, trilha);
-    if (p === 8) nota(90, t, 0.2, 'sine', 0.9, trilha, 45);
-    if (TAMBORIM[p]) chiado(t, 0.05, 3800, 0.3, trilha);
-    if (ritmo !== 'mapa' && p % 2 === 0) chiado(t, 0.03, 8500, 0.16, trilha);
-    if (TAMBORIM[p]) for (const f of ACORDES[c]) nota(f * 2, t, 0.1, 'sawtooth', 0.09, trilha);
-    if (MELODIA[p] && Math.floor(passo / 64) % 2) nota(ACORDES[c][MELODIA[p]] * 4, t, 0.2, 'square', 0.13, trilha);
-    proximo += seg; passo++;
-  }
+// ---------- trilha ----------
+// Cada tema é sintetizado uma vez, fora da linha do jogo, e fica tocando em laço.
+let operario, quer = null, pressa = false, faixa = null;
+const prontas = new Map(), pedidas = new Set();
+const GUARDADAS = 3; // cada tema ocupa uns 12 MB
+
+/** Escolhe o tema: 'mapa', o número da fase ou null para calar. Com pressa, acelera. */
+export function musica(chave, comPressa = false) { quer = chave && String(chave); pressa = comPressa; if (ctx) atualizar(); }
+/** Adianta a síntese de um tema que deve tocar logo. */
+export function preparar(chave) { if (ctx && opcoes.musica) sintetizar(String(chave)); }
+
+function guardar({ chave, taxa, esquerda, direita }) {
+  const b = ctx.createBuffer(2, esquerda.length, taxa);
+  b.getChannelData(0).set(esquerda); b.getChannelData(1).set(direita);
+  prontas.set(chave, b); pedidas.delete(chave);
+  for (const k of prontas.keys()) if (prontas.size > GUARDADAS && k !== chave && k !== quer && k !== faixa?.chave) prontas.delete(k);
 }
+async function naPagina(chave) { const { sintetizar: s } = await import('./musica.js'); guardar({ chave, ...s(chave) }); }
+function sintetizar(chave) {
+  if (prontas.has(chave) || pedidas.has(chave)) return;
+  pedidas.add(chave);
+  if (operario === undefined) {
+    try {
+      operario = new Worker(new URL('./musica-worker.js', import.meta.url), { type: 'module' });
+      operario.onmessage = (ev) => guardar(ev.data);
+      // navegador sem módulo em worker: faz na própria página
+      operario.onerror = () => { operario = null; for (const k of pedidas) naPagina(k); };
+    } catch { operario = null; }
+  }
+  if (operario) operario.postMessage(chave); else naPagina(chave);
+}
+function rampa(parametro, valor, seg) { const t = ctx.currentTime; parametro.cancelScheduledValues(t); parametro.setValueAtTime(parametro.value, t); parametro.linearRampToValueAtTime(valor, t + seg); }
+
+function atualizar() {
+  if (ctx.state !== 'running') return;
+  const chave = opcoes.musica ? quer : null;
+  if (!chave) { // cala e segura no ponto em que estava
+    if (faixa && !faixa.parada) { faixa.parada = true; rampa(faixa.ganho.gain, 0, 0.15); faixa.fonte.playbackRate.setValueAtTime(0, ctx.currentTime + 0.16); }
+    return;
+  }
+  if (faixa?.chave !== chave) {
+    if (!prontas.has(chave)) return sintetizar(chave); // a anterior continua até esta ficar pronta
+    if (faixa) { rampa(faixa.ganho.gain, 0, 0.5); faixa.fonte.stop(ctx.currentTime + 0.55); }
+    const fonte = ctx.createBufferSource(), ganho = ctx.createGain();
+    fonte.buffer = prontas.get(chave); fonte.loop = true; ganho.gain.value = 0;
+    fonte.connect(ganho).connect(trilha); fonte.start(); rampa(ganho.gain, 1, 0.25);
+    faixa = { chave, fonte, ganho, parada: false, ritmo: 1 };
+  }
+  const ritmo = pressa ? 1.1 : 1;
+  if (faixa.parada) { faixa.parada = false; faixa.ritmo = ritmo; faixa.fonte.playbackRate.cancelScheduledValues(0); faixa.fonte.playbackRate.value = ritmo; rampa(faixa.ganho.gain, 1, 0.2); }
+  if (faixa.ritmo !== ritmo) { faixa.ritmo = ritmo; rampa(faixa.fonte.playbackRate, ritmo, 0.6); }
+}
+/** Abaixa a trilha por um instante, para a chamada da senha ser ouvida sem gritar. */
+function abrirEspaco(seg) { const t = ctx.currentTime, g = trilha.gain; rampa(g, VOLUME_TRILHA * 0.5, 0.12); g.setValueAtTime(VOLUME_TRILHA * 0.5, t + seg); g.linearRampToValueAtTime(VOLUME_TRILHA, t + seg + 0.4); }
+export const estado = () => ({ quer, tocando: faixa && !faixa.parada ? faixa.chave : null, ritmo: faixa?.ritmo, prontas: [...prontas.keys()], contexto: ctx?.state, trilha });
 
 /** Chama a senha em voz alta, se o aparelho tiver voz em português. */
 export function falar(texto) {
   if (!opcoes.voz || !opcoes.som || !('speechSynthesis' in window)) return;
   const voz = speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-').toLowerCase().startsWith('pt'));
   if (!voz) return;
-  const f = new SpeechSynthesisUtterance(texto); f.voice = voz; f.lang = voz.lang; f.rate = 1.15; f.volume = 0.8;
+  const f = new SpeechSynthesisUtterance(texto); f.voice = voz; f.lang = voz.lang; f.rate = 1.15; f.volume = VOLUME_VOZ;
+  if (ctx) abrirEspaco(1.3);
   speechSynthesis.cancel(); speechSynthesis.speak(f);
 }

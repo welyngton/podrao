@@ -21,6 +21,8 @@ Não há etapa de build. Basta servir a pasta (`npm start` usa o Python) e abrir
 | `src/bancada.js` | Divisão da tela: balcão, geladeira, chapa, tábuas e armário |
 | `src/janela3d.js`, `src/mapa3d.js` | Cenas 3D da fase e do mapa |
 | `src/comidas.js`, `src/gente.js`, `src/kombi.js`, `src/cenarios.js` | Modelos |
+| `src/musica.js` | Os 13 temas (um por fase e o do mapa) e o sintetizador |
+| `src/som.js` | Efeitos, voz da senha e troca de música |
 | `src/main.js`, `estilo.css` | Telas, controles e layout |
 
 `vendor/three.min.js` é o [three.js](https://threejs.org) 0.188 (MIT) com `mergeGeometries`, empacotado com esbuild. As fontes Chango e Saira Condensed usam a licença OFL.

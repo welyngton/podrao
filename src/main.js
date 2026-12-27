@@ -81,7 +81,7 @@ function mostrar(nova) {
   tela = nova;
   $('#titulo').hidden = nova !== 'titulo'; $('#mapa').hidden = nova !== 'mapa'; hud.hidden = nova !== 'jogo';
   if (nova !== 'jogo') { $('#nomes').replaceChildren(); $('#mira').hidden = $('#ativa').hidden = true; }
-  som.musica(nova === 'jogo' ? 'jogo' : 'mapa');
+  som.musica(nova === 'jogo' ? partida.n : 'mapa');
   medir();
 }
 function abrir(html, larga = false) {
@@ -103,8 +103,10 @@ function escolher(n) {
   // a kombi só estaciona em fase aberta; as outras dá para espiar
   const s = situacao(n);
   if (s.aberta) { if (salvo.fase !== n) { som.tocar('buzina'); salvo.fase = n; guardar(salvo); } mapa3d.irPara(n); } else mapa3d.passeio = mapa3d.ponto(n).z - mapa3d.kombi.position.z;
+  clearTimeout(espera); if (s.aberta) espera = setTimeout(() => som.preparar(n), 700);
   ficha();
 }
+let espera;
 function ficha() {
   const n = vista, f = FASES[n - 1], s = situacao(n), e = salvo.estrelas[n] ?? 0;
   $('#m-gorjetas').textContent = salvo.gorjetas; $('#m-estrelas').textContent = Object.values(salvo.estrelas).reduce((a, b) => a + b, 0);
@@ -181,7 +183,7 @@ const ACOES = {
     mapa3d.configurar(FASES.map((_, i) => (situacao(i + 1).aberta ? 'aberta' : 'trancada')), salvo.estrelas, melhorias());
     const y = janela.firstElementChild.scrollTop; oficina(); janela.firstElementChild.scrollTop = y;
   },
-  continuar: () => { fechar(); pausado = false; som.musica('jogo'); },
+  continuar: () => { fechar(); pausado = false; som.musica(partida.n); },
   refazer: () => comecar(partida.n),
   mapa: () => { const n = partida.n; fechar(); irAoMapa(n); },
   proxima: () => { const n = partida.n + 1; fechar(); irAoMapa(n); },
@@ -236,6 +238,17 @@ function desenharComandas() {
     const q = c.resta / c.max; el.barra.style.transform = `scaleX(${q})`; el.classList.toggle('apertada', q < 0.35);
   }
   for (const [s, el] of comandas) if (!vivas.has(s)) { el.remove(); comandas.delete(s); }
+  const conta = `${innerWidth}x${innerHeight}|` + [...comandas].map(([s, el]) => s + ':' + el.querySelectorAll('li').length).join();
+  if (conta !== caberam) { caberam = conta; caberComandas(caixa); }
+}
+let caberam = '';
+/** Encolhe as comandas até pararem de cobrir o balcão (em pé) ou de sair da tela (deitado). */
+function caberComandas(caixa) {
+  const limite = document.body.classList.contains('deitado') ? innerHeight - 4 : cozinha.zonas.find((z) => z.id === 'caixa').y;
+  for (const k of [1, 0.92, 0.86, 0.8, 0.74]) {
+    caixa.style.setProperty('--k', k);
+    if (Math.max(0, ...[...caixa.children].map((e) => e.offsetTop + e.offsetHeight)) + caixa.getBoundingClientRect().top - caixa.offsetTop <= limite) return;
+  }
 }
 
 // ---------- avisos ----------
@@ -323,7 +336,7 @@ function quadro(dt) {
     desenharComandas();
     moldura($('#mira'), !partida.fim && dica?.alvo); moldura($('#ativa'), 'tabua:' + partida.ativa);
     $('#c-clientes').textContent = `${partida.placar.atendidos + partida.placar.perdidos}/${partida.fase.clientes}`; $('#c-gorjeta').textContent = partida.placar.gorjeta;
-    if (!pausado && !partida.fim) som.musica(partida.pedidos.some((p) => p.resta / p.max < 0.35) ? 'pressa' : 'jogo');
+    if (!pausado && !partida.fim) som.musica(partida.n, partida.pedidos.some((p) => p.resta / p.max < 0.35));
     renderer.render(cozinha.cena, cozinha.camera);
     return;
   }
@@ -357,4 +370,4 @@ requestAnimationFrame(laco);
 $('#carregando').style.opacity = 0; setTimeout(() => $('#carregando').remove(), 450);
 
 // ganchos usados pelos testes no navegador
-window.podrao = { posicao: (id) => { const z = cozinha.zonas.find((q) => q.id === id); return { x: z.x + z.w / 2, y: z.y + z.h / 2 }; }, get partida() { return partida; }, get tela() { return tela; }, comecar, irAoMapa, salvo, renderer, proximoPasso, parar: () => { manual = true; }, quadro, soltar: () => { manual = false; requestAnimationFrame(laco); } };
+window.podrao = { som, posicao: (id) => { const z = cozinha.zonas.find((q) => q.id === id); return { x: z.x + z.w / 2, y: z.y + z.h / 2 }; }, get partida() { return partida; }, get tela() { return tela; }, comecar, irAoMapa, salvo, renderer, proximoPasso, parar: () => { manual = true; }, quadro, soltar: () => { manual = false; requestAnimationFrame(laco); } };

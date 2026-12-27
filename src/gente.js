@@ -72,14 +72,14 @@ function montar({ pele, cabelo, estilo, camisa, calca, larg, alt, extra, bigode,
   g.userData.humor = (h) => { if (h !== atual) { atual = h; f.material.map = rosto(h, bigode, oculos); f.material.needsUpdate = true; } };
   g.userData.humor('neutro');
   /** andando, segurando e comemorando mudam a pose. */
-  g.userData.animar = (dt, { andando, segurando, festa }) => {
+  g.userData.animar = (dt, { andando, segurando, festa, pulo = 0 }) => {
     fase += dt * (andando ? 11 : 2.2);
     const s = Math.sin(fase), a = andando ? 0.75 : 0;
     pe.rotation.x = s * a; pd.rotation.x = -s * a;
     const alvo = segurando ? -1.25 : festa ? -2.7 : 0;
     be.rotation.x = segurando || festa ? alvo + (festa ? s * 0.3 : 0) : -s * a * 0.8;
     bd.rotation.x = segurando || festa ? alvo - (festa ? s * 0.3 : 0) : s * a * 0.8;
-    corpo.position.y = andando ? Math.abs(Math.cos(fase)) * 0.06 : 0;
+    corpo.position.y = andando ? Math.abs(Math.cos(fase)) * 0.06 : pulo;
     corpo.scale.y = alt * (andando ? 1 : 1 + s * 0.012);
     corpo.rotation.z = andando ? s * 0.05 : 0;
   };

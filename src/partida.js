@@ -8,6 +8,8 @@ const MAX_CAMADAS = 12, MAX_FILA = 4;
 const TEMPO_FRITAR = 6, ESPERA_FILA = 80, TOLERANCIA_QUEIMA = 9;
 const GRUPOS = ['geladeira', 'quentes', 'horta', 'queijos', 'secos', 'molhos'];
 // segundos que o cliente leva para ir de um lugar a outro
+// depois de chegar à janela, o tempo de receber a bandeja e comemorar
+const FESTA = 2.1, PEGAR = 0.35;
 const ANDAR = { fila: 1.4, espera: 1.3, retirando: 0.9, saindo: 2.4 };
 
 export class Partida {
@@ -54,13 +56,13 @@ export class Partida {
       case 'ing': return this.ingredientes.includes(arg) && (INGREDIENTES[arg].chapa ? this.#grelhar(arg) : this.#empilhar(arg));
       case 'boca': return this.#tirarDaChapa(this.bocas[arg]);
       case 'frita': return this.#fritar();
-      case 'refri': { const [sabor, zero] = arg.split('-'); return this.bebidas.includes(arg) && this.#entregar({ tipo: 'bebida', sabor, zero: !!zero }); }
+      case 'refri': { const [sabor, zero] = arg.split('-'); return this.bebidas.includes(arg) && this.#entregar({ tipo: 'bebida', sabor, zero: !!zero }, alvo); }
       case 'tabua': this.ativa = +arg; return this.#sim('toque');
       case 'retirada': {
         const item = this.tabuas[this.ativa];
         if (!item) return this.#nao('Monte um lanche na tábua primeiro');
         if (item.tipo === 'lanche' && !item.camadas.length) return this.#nao('O pão ainda está vazio');
-        if (!this.#entregar(item)) return false;
+        if (!this.#entregar(item, 'tabua:' + this.ativa)) return false;
         this.#limparAtiva();
         return true;
       }
@@ -134,7 +136,7 @@ export class Partida {
     return this.#sim('caixa');
   }
 
-  #entregar(item) {
+  #entregar(item, de) {
     let melhor = null;
     for (const p of this.pedidos) p.itens.forEach((it, i) => {
       if (p.notas[i] || it.tipo !== item.tipo) return;
@@ -144,7 +146,8 @@ export class Partida {
     if (!melhor || melhor.a.nota < 0.2) return this.#nao('Nenhuma comanda pede isso');
     const { p, i, a } = melhor;
     p.notas[i] = a;
-    this.avisar('item', { senha: p.senha, motivo: a.motivo });
+    (p.feitos ??= [])[i] = item; // o que o cliente leva é o que foi montado, não o que pediu
+    this.avisar('item', { senha: p.senha, motivo: a.motivo, item, de });
     if (p.notas.every(Boolean)) this.#chamar(p);
     return this.#sim('poe');
   }
@@ -156,7 +159,8 @@ export class Partida {
     else if (p.notas.some((n) => n.motivo === 'ordem')) t.foraDeOrdem++;
     this.pedidos.splice(this.pedidos.indexOf(p), 1);
     p.cliente.humor = r.perfeito && r.noTempo ? 'feliz' : r.perfeito ? 'ok' : 'ruim';
-    this.#mandar(p.cliente, 'retirando');
+    p.cliente.resultado = r;
+    this.#mandar(p.cliente, 'retirando', this.clientes.filter((o) => o.estado === 'retirando').length);
     this.#arrumar('espera');
     this.avisar('chamada', { senha: p.senha, resultado: r, motivo: p.notas.find((n) => n.nota < 1)?.motivo });
   }
@@ -192,7 +196,10 @@ export class Partida {
       c.t += dt;
       c.chegou = c.t >= ANDAR[c.estado];
       if (c.estado === 'fila' && c.chegou && (c.espera -= dt) <= 0) this.#desistir(c);
-      else if (c.estado === 'retirando' && c.t >= ANDAR.retirando + 1.1) this.#mandar(c, 'saindo');
+      else if (c.estado === 'retirando') {
+        if (!c.pegou && c.t >= ANDAR.retirando + PEGAR) { c.pegou = true; this.avisar('retirou', { cliente: c.id, resultado: c.resultado }); }
+        if (c.t >= ANDAR.retirando + FESTA) this.#mandar(c, 'saindo');
+      }
       else if (c.estado === 'saindo' && c.chegou) this.clientes.splice(this.clientes.indexOf(c), 1);
     }
     for (const p of [...this.pedidos]) {

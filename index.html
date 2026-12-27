@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Podrão</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="Toque a kombi de lanches Podrão por 12 fases: anote o pedido, monte na ordem certa e chame a senha.">
+<meta name="theme-color" content="#12463f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="preload" href="vendor/fontes/chango-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="vendor/three.min.js">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="jogo" aria-label="Cozinha do Podrão em 3D"></canvas>
+<div id="nomes" aria-hidden="true"></div>
+<div id="manche" aria-hidden="true"><i></i></div>
+
+<div id="hud" hidden>
+  <header id="barra">
+    <button id="b-pausa" class="bt mini" aria-label="Pausar">II</button>
+    <span id="fase-nome"></span>
+    <span class="conta" title="Clientes atendidos"><b id="c-clientes">0/0</b> clientes</span>
+    <span class="conta ouro" title="Gorjetas da fase">R$ <b id="c-gorjeta">0</b></span>
+  </header>
+  <section id="comandas" aria-label="Comandas abertas"></section>
+  <div id="livre"><div id="painel-senha" role="status"></div><div id="aviso" role="status"></div></div>
+  <section id="doca" aria-label="Estação">
+    <div id="na-mao"></div>
+    <h2 id="doca-titulo"></h2>
+    <div id="doca-botoes"></div>
+  </section>
+</div>
+
+<main id="titulo" class="tela" hidden>
+  <h1 class="logo">PODRÃO</h1>
+  <p class="lema">O lanche de rua mais honesto da cidade</p>
+  <div class="coluna">
+    <button class="bt grande" id="b-jogar">Jogar</button>
+    <button class="bt claro" id="b-ajuda">Como jogar</button>
+  </div>
+</main>
+
+<main id="mapa" class="tela" hidden>
+  <header id="mapa-topo">
+    <button class="bt mini" id="b-ajustes" aria-label="Ajustes">II</button>
+    <span class="conta"><b id="m-estrelas"></b> ★</span>
+    <span class="conta ouro">R$ <b id="m-gorjetas"></b></span>
+    <button class="bt claro" id="b-oficina">Oficina</button>
+  </header>
+  <div id="mapa-livre"></div>
+  <section id="ficha" class="chapa-papel"></section>
+</main>
+
+<div id="janela" class="fundo" hidden><section class="chapa-papel" role="dialog" aria-modal="true"></section></div>
+<div id="carregando"><h1 class="logo">PODRÃO</h1><p>Esquentando a chapa...</p></div>
+<noscript>O Podrão precisa de JavaScript para funcionar.</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
